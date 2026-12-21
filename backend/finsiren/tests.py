@@ -161,13 +161,25 @@ class ContractTests(APITestCase):
         self.assertTrue(Analysis.objects.filter(message_id=messages[0]["id"]).exists())
         self.client.force_authenticate(User.objects.create_user("other"))
         self.assertEqual(self.client.get(url).json(), [])
-        self.assertEqual(self.client.patch(mode, {"reply_mode": "CHAT"}, format="json").status_code, 404)
-        self.assertEqual(self.client.get(detail).status_code, 404)
-        self.assertEqual(
-            self.client.post(detail + "messages/", {"message": "테스트"}, format="json").status_code,
-            404,
-        )
-        self.assertEqual(self.client.delete(detail).status_code, 404)
+        missing_id = session["id"] + 1
+        for sid, status, error_code in (
+            (session["id"], 403, "PERMISSION_DENIED"),
+            (missing_id, 404, "NOT_FOUND"),
+        ):
+            target = f"{url}{sid}/"
+            with self.subTest(session_id=sid), patch("finsiren.chat.call_ai") as call_ai:
+                responses = (
+                    self.client.get(target),
+                    self.client.post(target + "messages/", {"message": "테스트"}, format="json"),
+                    self.client.patch(
+                        f"{BASE}conversations/{sid}/", {"reply_mode": "CHAT"}, format="json",
+                    ),
+                    self.client.delete(target),
+                )
+                for denied in responses:
+                    self.assertEqual(denied.status_code, status, denied.content)
+                    self.assertEqual(denied.json()["error"]["code"], error_code)
+                call_ai.assert_not_called()
         self.client.force_authenticate(owner)
         deleted = self.client.delete(detail)
         self.assertEqual(deleted.status_code, 204)

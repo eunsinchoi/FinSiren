@@ -2,6 +2,7 @@ from django.utils.timezone import localtime
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -49,7 +50,10 @@ class Sessions(APIView):
 
 
 def owned_session(request, pk):
-    return get_object_or_404(Session, owner=request.user, pk=pk)
+    row = get_object_or_404(Session, pk=pk)
+    if row.owner_id != request.user.pk:
+        raise PermissionDenied("이 대화에 접근할 권한이 없습니다.")
+    return row
 
 
 class SessionDetail(APIView):
