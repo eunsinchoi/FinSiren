@@ -1,0 +1,58 @@
+:root {
+  --color-primary: #4b7bf5;
+  --color-bg: #f7faff;
+  --color-surface: #ffffff;
+  --color-soft: #ebf2ff;
+  --color-text: #1f2937;
+  --color-muted: #6b7280;
+  --color-border: #e5eaf3;
+  --color-danger: #ef5350;
+  --color-warning: #d9961a;
+  --color-safe: #2e8b4a;
+  --radius: 12px;
+}
+
+html {
+  font-size: 16px;
+}
+
+/* 쉬운 화면: rem 단위로 쓴 크기가 전부 함께 커짐 */
+html.easy-mode {
+  font-size: 20px;
+  --color-primary: #1d4ed8;
+  --color-text: #000000;
+  --color-muted: #374151;
+  --color-border: #6b7280;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: 'Pretendard', 'Malgun Gothic', sans-serif;
+  line-height: 1.6;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+
+.container {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}

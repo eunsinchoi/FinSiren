@@ -6,16 +6,45 @@ const routes = [
   { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue') },
   { path: '/signup', name: 'signup', component: () => import('@/views/SignupView.vue') },
 
-  { path: '/chat/:id', name: 'chat', component: () => import('@/views/ChatView.vue'), meta: { requiresAuth: true } },
-  { path: '/history', name: 'history', component: () => import('@/views/HistoryView.vue'), meta: { requiresAuth: true } },
+  {
+    path: '/chat/:id',
+    name: 'chat',
+    component: () => import('@/views/ChatView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/history',
+    name: 'history',
+    component: () => import('@/views/HistoryView.vue'),
+    meta: { requiresAuth: true },
+  },
 
   { path: '/scams', name: 'scam-list', component: () => import('@/views/ScamListView.vue') },
-  { path: '/scams/:code', name: 'scam-detail', component: () => import('@/views/ScamDetailView.vue') },
+  {
+    path: '/scams/:code',
+    name: 'scam-detail',
+    component: () => import('@/views/ScamDetailView.vue'),
+  },
   { path: '/faq', name: 'faq', component: () => import('@/views/FaqView.vue') },
 
-  { path: '/community', name: 'post-list', component: () => import('@/views/PostListView.vue'), meta: { requiresAuth: true } },
-  { path: '/community/write', name: 'post-form', component: () => import('@/views/PostFormView.vue'), meta: { requiresAuth: true } },
-  { path: '/community/:id', name: 'post-detail', component: () => import('@/views/PostDetailView.vue'), meta: { requiresAuth: true } },
+  {
+    path: '/community',
+    name: 'post-list',
+    component: () => import('@/views/PostListView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/community/write',
+    name: 'post-form',
+    component: () => import('@/views/PostFormView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/community/:id',
+    name: 'post-detail',
+    component: () => import('@/views/PostDetailView.vue'),
+    meta: { requiresAuth: true },
+  },
 ]
 
 const router = createRouter({
