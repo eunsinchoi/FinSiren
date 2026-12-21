@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import F, Q
 from django.shortcuts import get_object_or_404
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
@@ -20,7 +20,7 @@ class Information(APIView):
     def get(self, request, pk=None):
         rows = self.model.objects.order_by("id")
         if pk is not None:
-            return Response(get_object_or_404(rows.values(), pk=pk))
+            return Response(get_object_or_404(rows.values(*self.detail_fields), pk=pk))
         category = request.query_params.get("category")
         keyword = request.query_params.get("keyword")
         if category:
@@ -31,6 +31,7 @@ class Information(APIView):
                 match |= Q(**{field + "__icontains": keyword})
             rows = rows.filter(match)
         if self.model is FAQ:
+            rows = rows.order_by(F("order").asc(nulls_last=True), "id")
             return Response(list(rows.values("id", "category", "question")))
         pages = ArticlePages()
         items = rows.values("id", "category", "title", "summary")
@@ -40,13 +41,19 @@ class Information(APIView):
 class FAQView(Information):
     model = FAQ
     search_fields = ("question", "answer")
+    detail_fields = ("id", "category", "question", "answer")
 
 
 class FraudView(Information):
     model = Fraud
     search_fields = ("title", "summary", "description", "prevention", "response_guide")
+    detail_fields = (
+        "id", "category", "title", "summary", "description", "prevention", "response_guide",
+        "source", "source_url",
+    )
 
 
 class FinanceView(Information):
     model = Finance
     search_fields = ("title", "summary", "content")
+    detail_fields = ("id", "category", "title", "summary", "content", "source", "source_url")

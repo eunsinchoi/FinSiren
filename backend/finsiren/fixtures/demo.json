@@ -13,6 +13,7 @@
     "pk": 1,
     "fields": {
       "category": "smishing",
+      "code": "scam-1",
       "title": "금융기관 사칭 스미싱",
       "summary": "계좌 정지 및 본인인증을 사칭한 금융사기 유형",
       "description": "금융기관을 사칭하여 개인정보 입력을 유도하는 유형입니다.",

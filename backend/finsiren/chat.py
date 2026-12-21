@@ -6,32 +6,50 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .analysis import analysis_response, save_analysis
 from .client import call_ai
-from .models import Session
+from .models import Message, Session
 
 
 def mask(text):
     return re.sub(r"[\w.+-]+@[\w.-]+|\d(?:[ -]?\d){5,}", "[마스킹]", text)
 
 
-class SessionInput(serializers.Serializer):
-    title = serializers.CharField(max_length=200, default="새로운 대화")
+class ReplyModeInput(serializers.Serializer):
+    reply_mode = serializers.ChoiceField(choices=Session.ReplyMode.choices)
+
+
+class SessionInput(ReplyModeInput):
+    title = serializers.CharField(max_length=100, default="새로운 대화")
+    reply_mode = serializers.ChoiceField(choices=Session.ReplyMode.choices, default=Session.ReplyMode.CHAT)
 
 
 class MessageInput(serializers.Serializer):
     message = serializers.CharField()
+    input_mode = serializers.ChoiceField(choices=Message.InputMode.choices, default=Message.InputMode.TEXT)
 
 
 class Sessions(APIView):
     def get(self, request):
         rows = Session.objects.filter(owner=request.user).order_by("-updated_at")
-        return Response([{"id": s.pk, "title": s.title, "updated_at": localtime(s.updated_at)} for s in rows])
+        return Response([
+            {"id": row.pk, "title": row.title, "reply_mode": row.reply_mode,
+             "updated_at": localtime(row.updated_at)}
+            for row in rows
+        ])
 
     def post(self, request):
         data = SessionInput(data=request.data)
         data.is_valid(raise_exception=True)
-        row = Session.objects.create(owner=request.user, title=mask(data.validated_data["title"]))
-        return Response({"id": row.pk, "title": row.title, "created_at": localtime(row.created_at)}, status=201)
+        row = Session.objects.create(
+            owner=request.user,
+            title=mask(data.validated_data["title"]),
+            reply_mode=data.validated_data["reply_mode"],
+        )
+        return Response({
+            "id": row.pk, "title": row.title, "reply_mode": row.reply_mode,
+            "created_at": localtime(row.created_at),
+        }, status=201)
 
 
 def owned_session(request, pk):
@@ -42,16 +60,30 @@ class SessionDetail(APIView):
     def get(self, request, pk):
         row = owned_session(request, pk)
         messages = []
-        for msg in row.messages.order_by("id"):
-            item = {"id": msg.pk, "role": msg.role, "content": msg.content}
-            if msg.role == "assistant":
-                item.update(analysis=msg.analysis, sources=msg.sources)
+        rows = row.messages.select_related("result").prefetch_related("result__detected_urls").order_by("id")
+        for msg in rows:
+            item = {"id": msg.pk, "role": msg.role, "content": msg.content, "input_mode": msg.input_mode}
+            if msg.role == "user":
+                result = getattr(msg, "result", None)
+                item["analysis"] = analysis_response(result) if result else None
+            else:
+                item["sources"] = msg.sources
             messages.append(item)
-        return Response({"id": pk, "title": row.title, "messages": messages})
+        return Response({"id": pk, "title": row.title, "reply_mode": row.reply_mode, "messages": messages})
 
     def delete(self, request, pk):
         owned_session(request, pk).delete()
         return Response(status=204)
+
+
+class ConversationMode(APIView):
+    def patch(self, request, pk):
+        row = owned_session(request, pk)
+        data = ReplyModeInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        row.reply_mode = data.validated_data["reply_mode"]
+        row.save(update_fields=["reply_mode", "updated_at"])
+        return Response({"id": row.pk, "reply_mode": row.reply_mode})
 
 
 class Messages(APIView):
@@ -64,11 +96,13 @@ class Messages(APIView):
         reply = call_ai("chat", json={"message": message, "history": history[::-1]})
         with transaction.atomic():
             row = owned_session(request, pk)
-            user = row.messages.create(role="user", content=message)
+            input_mode = data.validated_data["input_mode"]
+            user = row.messages.create(role="user", content=message, input_mode=input_mode)
             assistant = row.messages.create(
-                role="assistant", content=reply["answer"],
-                analysis=reply["analysis"], sources=reply["sources"],
+                role="assistant", content=reply["answer"], sources=reply["sources"], input_mode=input_mode,
             )
+            if reply["analysis"] is not None:
+                save_analysis(user, reply["analysis"])
             row.save(update_fields=["updated_at"])
         return Response({
             "user_message_id": user.pk, "assistant_message_id": assistant.pk,
