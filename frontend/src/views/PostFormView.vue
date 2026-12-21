@@ -1,1 +1,3 @@
-<template><div>준비 중</div></template>
+<template>
+  <h1>글쓰기 창 입니다.</h1>
+</template>

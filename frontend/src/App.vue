@@ -1,8 +1,10 @@
-<script setup></script>
+<script setup>
+import NavBar from '@/components/common/NavBar.vue'
+</script>
 
 <template>
-  준비중
-  <RouterView />
+  <NavBar />
+  <main class="container">
+    <RouterView />
+  </main>
 </template>
-
-<style scoped></style>
