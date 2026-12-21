@@ -58,6 +58,9 @@ router.beforeEach((to) => {
   if (to.meta.requiresAuth && !auth.isLoggedIn) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
+  if (auth.isLoggedIn && ['login', 'signup'].includes(to.name)) {
+    return { name: 'home' }
+  }
 })
 
 export default router
