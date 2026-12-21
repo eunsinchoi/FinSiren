@@ -49,7 +49,11 @@ api.interceptors.response.use(
     } catch (refreshError) {
       if (refreshError.response?.status === 401) {
         auth.logout()
-        router.push({ name: 'login' })
+        // 다시 로그인하면 보던 화면으로 돌아오도록 주소를 함께 넘김
+        const route = router.currentRoute.value
+        if (route.name !== 'login') {
+          router.push({ name: 'login', query: { redirect: route.fullPath } })
+        }
       }
       return Promise.reject(refreshError)
     }

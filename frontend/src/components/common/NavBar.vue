@@ -32,12 +32,13 @@ async function handleLogout() {
       <RouterLink
         v-if="auth.isLoggedIn"
         :to="{ name: 'home' }"
+        class="chat-link"
         :class="{ 'router-link-active': route.name === 'chat' }"
       >
         대화하기
       </RouterLink>
-      <RouterLink :to="{ name: 'scam-list' }">사기 유형</RouterLink>
       <RouterLink v-if="auth.isLoggedIn" :to="{ name: 'post-list' }">커뮤니티</RouterLink>
+      <RouterLink :to="{ name: 'scam-list' }">사기 유형</RouterLink>
       <RouterLink :to="{ name: 'faq' }">FAQ</RouterLink>
       <!-- 넓은 화면에서는 왼쪽 사이드바(ChatSidebar)가 대신함 -->
       <RouterLink v-if="auth.isLoggedIn" :to="{ name: 'history' }" class="history-link">
@@ -101,12 +102,29 @@ async function handleLogout() {
   color: var(--color-primary);
   font-weight: 700;
 }
+/* 가장 중요한 메뉴라 항상 파란 배경으로 강조 */
+.menu a.chat-link {
+  padding: 0.35rem 1rem;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: white;
+  font-weight: 700;
+  transition:
+    background 0.15s,
+    box-shadow 0.15s;
+}
 /* 마우스를 올리면 굵게 (font-weight를 바꾸면 글자 폭이 변해 옆 메뉴가 밀리므로 외곽선 사용) */
 .menu a:hover,
 .logout:hover {
   -webkit-text-stroke: 0.7px currentColor;
 }
 .menu a.router-link-active:hover {
+  -webkit-text-stroke: 0;
+}
+/* 대화하기는 이미 굵으므로 배경을 진하게 하고 그림자를 줌 */
+.menu a.chat-link:hover {
+  background: color-mix(in srgb, var(--color-primary) 80%, black);
+  box-shadow: 0 4px 12px rgb(75 123 245 / 40%);
   -webkit-text-stroke: 0;
 }
 .logout {

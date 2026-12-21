@@ -21,12 +21,16 @@ export const useChatStore = defineStore('chat', () => {
   const currentId = ref(null) // 지금 열려 있는 대화 (새 대화는 null)
   const messages = ref([]) // 지금 열려 있는 대화의 말풍선 [{ id, role, content, analysis }]
 
+  // 화면이 다른 대화로 바뀔 때마다 1씩 증가. 새 대화끼리는 id가 없어 이 번호로 구분
+  let viewId = 0
+
   async function fetchConversations() {
     const { data } = await api.get('chat/sessions/')
     conversations.value = data
   }
 
   function startNew() {
+    viewId++
     currentId.value = null
     messages.value = []
   }
@@ -39,6 +43,7 @@ export const useChatStore = defineStore('chat', () => {
 
   async function open(id) {
     if (currentId.value === id && messages.value.length) return
+    viewId++
     currentId.value = id
     messages.value = []
     await fetchMessages(id)
@@ -47,8 +52,9 @@ export const useChatStore = defineStore('chat', () => {
   // 메시지를 보내고 대화 id를 돌려줌. 새 대화면 대화방부터 만듦
   async function send(text) {
     const startedAt = currentId.value
-    const pending = { id: 'pending', role: 'user', content: text }
-    messages.value.push(pending)
+    const startedView = viewId
+    const pendingId = `pending-${Date.now()}`
+    messages.value.push({ id: pendingId, role: 'user', content: text })
 
     let id = startedAt
     try {
@@ -58,7 +64,8 @@ export const useChatStore = defineStore('chat', () => {
         { message: text },
         { timeout: AI_TIMEOUT },
       )
-      if (currentId.value === startedAt) {
+      // 답변을 기다리는 사이 다른 대화로 옮겼으면 화면에 넣지 않음 (서버에는 저장됨)
+      if (viewId === startedView || currentId.value === id) {
         currentId.value = id
         messages.value.push({
           id: data.assistant_message_id,
@@ -70,7 +77,7 @@ export const useChatStore = defineStore('chat', () => {
         await fetchMessages(id).catch(() => {})
       }
     } catch (error) {
-      messages.value = messages.value.filter((message) => message.id !== 'pending')
+      messages.value = messages.value.filter((message) => message.id !== pendingId)
       // 방금 만든 빈 대화가 기록에 남지 않게 정리
       if (!startedAt && id) await api.delete(`chat/sessions/${id}/`).catch(() => {})
       throw error
