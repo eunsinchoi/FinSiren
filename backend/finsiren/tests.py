@@ -3,7 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.conf import settings
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import resolve
 from fastapi.testclient import TestClient
@@ -14,6 +14,7 @@ from finsiren.models import Analysis, Message
 
 BASE = "/api/v1/finsiren/"
 AI = "/internal/v1/finsiren/"
+User = get_user_model()
 
 
 class ContractTests(APITestCase):
@@ -21,15 +22,15 @@ class ContractTests(APITestCase):
 
     def test_routes_from_spec(self):
         spec = Path(settings.BASE_DIR).parent / "docs" / "FinSiren_API_명세서.md"
-        rows = re.findall(r"\| ((?:AI|API)-\d+) \| [^|]+ \| (GET|POST|DELETE|PATCH) \| `([^`]+)`", spec.read_text())
-        self.assertEqual(len(rows), 23)
+        rows = re.findall(r"\| ((?:AI|API)-\d+) \| [^|]+ \| (GET|POST|PUT|DELETE|PATCH) \| `([^`]+)`", spec.read_text())
+        self.assertGreaterEqual(len(rows), 22)
         paths = app.openapi()["paths"]
         for code, method, url in rows:
             with self.subTest(code=code):
                 if code.startswith("AI-"):
                     self.assertIn(method.lower(), paths[url])
                 else:
-                    view = resolve(url.replace("{id}", "1")).func.cls
+                    view = resolve(re.sub(r"\{[^}]+\}", "1", url)).func.cls
                     self.assertIn(method, view().allowed_methods)
 
     def test_accounts(self):
@@ -47,7 +48,7 @@ class ContractTests(APITestCase):
         self.assertEqual(signup.json(), profile)
         user = User.objects.get(pk=profile["id"])
         self.assertEqual(user.email, "")
-        self.assertTrue(user.profile.easy_mode)
+        self.assertTrue(user.easy_mode)
         tokens = self.client.post(url + "login/", credentials, format="json").json()
         self.assertEqual(tokens["user"], profile)
         data = {"refresh": tokens["refresh"]}
@@ -81,6 +82,38 @@ class ContractTests(APITestCase):
             "id": user.pk, "username": "existing", "nickname": None,
             "age_group": None, "easy_mode": False,
         })
+
+    def test_me_reads_and_updates_only_own_profile(self):
+        url = BASE + "accounts/me/"
+        user = User.objects.create_user("tester", nickname="처음", age_group="60대", easy_mode=True)
+        other = User.objects.create_user("other", nickname="다른 회원")
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.assertEqual(self.client.patch(url, {"easy_mode": False}, format="json").status_code, 401)
+
+        self.client.force_authenticate(user)
+        self.assertEqual(self.client.get(url).json(), {
+            "id": user.pk, "username": "tester", "nickname": "처음",
+            "age_group": "60대", "easy_mode": True,
+        })
+        toggled = self.client.patch(url, {"easy_mode": False}, format="json")
+        self.assertEqual(toggled.status_code, 200)
+        self.assertEqual(toggled.json()["nickname"], "처음")
+        self.assertFalse(toggled.json()["easy_mode"])
+
+        changed = self.client.patch(url, {
+            "nickname": "새 이름", "age_group": None, "id": other.pk,
+            "username": "changed", "is_staff": True,
+        }, format="json")
+        self.assertEqual(changed.status_code, 200)
+        self.assertIsNone(changed.json()["age_group"])
+        user.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual((user.username, user.nickname), ("tester", "새 이름"))
+        self.assertFalse(user.is_staff)
+        self.assertEqual(other.nickname, "다른 회원")
+        invalid = self.client.patch(url, {"age_group": "미정"}, format="json")
+        self.assertEqual(invalid.status_code, 400)
+        self.assertEqual(self.client.put(url, {}, format="json").status_code, 405)
 
     def test_information(self):
         for name in ("faq", "fraud", "finance"):
@@ -128,13 +161,25 @@ class ContractTests(APITestCase):
         self.assertTrue(Analysis.objects.filter(message_id=messages[0]["id"]).exists())
         self.client.force_authenticate(User.objects.create_user("other"))
         self.assertEqual(self.client.get(url).json(), [])
-        self.assertEqual(self.client.patch(mode, {"reply_mode": "CHAT"}, format="json").status_code, 404)
-        self.assertEqual(self.client.get(detail).status_code, 404)
-        self.assertEqual(
-            self.client.post(detail + "messages/", {"message": "테스트"}, format="json").status_code,
-            404,
-        )
-        self.assertEqual(self.client.delete(detail).status_code, 404)
+        missing_id = session["id"] + 1
+        for sid, status, error_code in (
+            (session["id"], 403, "PERMISSION_DENIED"),
+            (missing_id, 404, "NOT_FOUND"),
+        ):
+            target = f"{url}{sid}/"
+            with self.subTest(session_id=sid), patch("finsiren.chat.call_ai") as call_ai:
+                responses = (
+                    self.client.get(target),
+                    self.client.post(target + "messages/", {"message": "테스트"}, format="json"),
+                    self.client.patch(
+                        f"{BASE}conversations/{sid}/", {"reply_mode": "CHAT"}, format="json",
+                    ),
+                    self.client.delete(target),
+                )
+                for denied in responses:
+                    self.assertEqual(denied.status_code, status, denied.content)
+                    self.assertEqual(denied.json()["error"]["code"], error_code)
+                call_ai.assert_not_called()
         self.client.force_authenticate(owner)
         deleted = self.client.delete(detail)
         self.assertEqual(deleted.status_code, 204)

@@ -1,8 +1,7 @@
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
-from django.db import transaction
 from rest_framework import serializers
-from rest_framework.generics import CreateAPIView
+from rest_framework.generics import CreateAPIView, RetrieveUpdateAPIView
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,32 +10,27 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .models import UserProfile
+User = get_user_model()
 
 
 class UserSummarySerializer(serializers.ModelSerializer):
-    nickname = serializers.CharField(source="profile.nickname", read_only=True, default=None)
-    age_group = serializers.CharField(source="profile.age_group", read_only=True, default=None)
-    easy_mode = serializers.SerializerMethodField()
-
-    def get_easy_mode(self, user):
-        return getattr(getattr(user, "profile", None), "easy_mode", False)
-
     class Meta:
         model = User
         fields = ("id", "username", "nickname", "age_group", "easy_mode")
+        read_only_fields = fields
 
 
 class SignupSerializer(UserSummarySerializer):
     password = serializers.CharField(write_only=True, trim_whitespace=False)
     password_confirm = serializers.CharField(write_only=True, trim_whitespace=False)
-    nickname = serializers.CharField(source="profile.nickname", max_length=30)
+    nickname = serializers.CharField(max_length=30)
     age_group = serializers.ChoiceField(
-        source="profile.age_group", choices=UserProfile.AgeGroup.choices, allow_null=True, default=None,
+        choices=User.AgeGroup.choices, allow_null=True, default=None,
     )
 
     class Meta(UserSummarySerializer.Meta):
         fields = UserSummarySerializer.Meta.fields + ("password", "password_confirm")
+        read_only_fields = ("id", "easy_mode")
 
     def validate(self, attrs):
         if attrs.pop("password_confirm") != attrs["password"]:
@@ -44,29 +38,43 @@ class SignupSerializer(UserSummarySerializer):
         validate_password(attrs["password"], User(username=attrs["username"]))
         return attrs
 
-    @transaction.atomic
     def create(self, validated_data):
-        profile_data = validated_data.pop("profile")
-        age_group = profile_data["age_group"]
-        user = User.objects.create_user(**validated_data)
-        UserProfile.objects.create(
-            user=user,
-            **profile_data,
-            easy_mode=age_group in {
-                UserProfile.AgeGroup.SIXTIES,
-                UserProfile.AgeGroup.SEVENTIES,
-                UserProfile.AgeGroup.EIGHTIES,
-                UserProfile.AgeGroup.NINETIES,
-                UserProfile.AgeGroup.SIXTY_PLUS,
-            },
-        )
-        return user
+        validated_data["easy_mode"] = validated_data["age_group"] in {
+            User.AgeGroup.SIXTIES,
+            User.AgeGroup.SEVENTIES,
+            User.AgeGroup.EIGHTIES,
+            User.AgeGroup.NINETIES,
+            User.AgeGroup.SIXTY_PLUS,
+        }
+        return User.objects.create_user(**validated_data)
 
 
 class Signup(CreateAPIView):
     authentication_classes = []
     permission_classes = [AllowAny]
     serializer_class = SignupSerializer
+
+
+class ProfileSerializer(UserSummarySerializer):
+    nickname = serializers.CharField(max_length=30, required=False)
+
+    class Meta(UserSummarySerializer.Meta):
+        read_only_fields = ("id", "username")
+
+    def update(self, instance, validated_data):
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        if validated_data:
+            instance.save(update_fields=validated_data.keys())
+        return instance
+
+
+class Me(RetrieveUpdateAPIView):
+    http_method_names = ["get", "patch", "head", "options"]
+    serializer_class = ProfileSerializer
+
+    def get_object(self):
+        return self.request.user
 
 
 class LoginSerializer(TokenObtainPairSerializer):
