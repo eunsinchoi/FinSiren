@@ -1,0 +1,37 @@
+[
+  {
+    "model": "finsiren.faq",
+    "pk": 1,
+    "fields": {
+      "category": "smishing",
+      "question": "스미싱이 무엇인가요?",
+      "answer": "문자 메시지를 통해 개인정보 탈취 등을 유도하는 사기 수법입니다."
+    }
+  },
+  {
+    "model": "finsiren.fraud",
+    "pk": 1,
+    "fields": {
+      "category": "smishing",
+      "title": "금융기관 사칭 스미싱",
+      "summary": "계좌 정지 및 본인인증을 사칭한 금융사기 유형",
+      "description": "금융기관을 사칭하여 개인정보 입력을 유도하는 유형입니다.",
+      "prevention": "문자 내 링크를 바로 클릭하지 않습니다.",
+      "response_guide": "공식 고객센터에 확인합니다.",
+      "source": "한국인터넷진흥원",
+      "source_url": "https://www.kisa.or.kr/"
+    }
+  },
+  {
+    "model": "finsiren.finance",
+    "pk": 1,
+    "fields": {
+      "category": "loan",
+      "title": "고정금리와 변동금리의 차이",
+      "summary": "금리 적용 방식에 따른 대출 이자의 차이",
+      "content": "고정금리는 약정 기간 동안 일정하며 변동금리는 기준 금리에 따라 달라질 수 있습니다.",
+      "source": "금융감독원",
+      "source_url": "https://www.fss.or.kr/"
+    }
+  }
+]
