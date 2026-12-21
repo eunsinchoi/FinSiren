@@ -38,7 +38,12 @@ async function handleLogout() {
         대화하기
       </RouterLink>
       <RouterLink v-if="auth.isLoggedIn" :to="{ name: 'post-list' }">커뮤니티</RouterLink>
-      <RouterLink :to="{ name: 'scam-list' }">사기 유형</RouterLink>
+      <RouterLink
+        :to="{ name: 'scam-list' }"
+        :class="{ 'router-link-active': route.name === 'scam-detail' }"
+      >
+        사기 유형
+      </RouterLink>
       <RouterLink :to="{ name: 'faq' }">FAQ</RouterLink>
       <!-- 넓은 화면에서는 왼쪽 사이드바(ChatSidebar)가 대신함 -->
       <RouterLink v-if="auth.isLoggedIn" :to="{ name: 'history' }" class="history-link">

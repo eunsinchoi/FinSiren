@@ -21,7 +21,7 @@ const routes = [
 
   { path: '/scams', name: 'scam-list', component: () => import('@/views/ScamListView.vue') },
   {
-    path: '/scams/:code',
+    path: '/scams/:id',
     name: 'scam-detail',
     component: () => import('@/views/ScamDetailView.vue'),
   },
