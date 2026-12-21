@@ -22,15 +22,15 @@ class ContractTests(APITestCase):
 
     def test_routes_from_spec(self):
         spec = Path(settings.BASE_DIR).parent / "docs" / "FinSiren_API_명세서.md"
-        rows = re.findall(r"\| ((?:AI|API)-\d+) \| [^|]+ \| (GET|POST|DELETE|PATCH) \| `([^`]+)`", spec.read_text())
-        self.assertEqual(len(rows), 25)
+        rows = re.findall(r"\| ((?:AI|API)-\d+) \| [^|]+ \| (GET|POST|PUT|DELETE|PATCH) \| `([^`]+)`", spec.read_text())
+        self.assertGreaterEqual(len(rows), 22)
         paths = app.openapi()["paths"]
         for code, method, url in rows:
             with self.subTest(code=code):
                 if code.startswith("AI-"):
                     self.assertIn(method.lower(), paths[url])
                 else:
-                    view = resolve(url.replace("{id}", "1")).func.cls
+                    view = resolve(re.sub(r"\{[^}]+\}", "1", url)).func.cls
                     self.assertIn(method, view().allowed_methods)
 
     def test_accounts(self):

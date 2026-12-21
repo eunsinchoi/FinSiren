@@ -3,6 +3,7 @@ from . import chat, views, voice
 
 urlpatterns = [
     path("accounts/", include("accounts.urls")),
+    path("community/", include("community.urls")),
     path("chat/sessions/", chat.Sessions.as_view()),
     path("chat/sessions/<int:pk>/", chat.SessionDetail.as_view()),
     path("chat/sessions/<int:pk>/messages/", chat.Messages.as_view()),

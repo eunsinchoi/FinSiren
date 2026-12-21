@@ -1,5 +1,4 @@
 from django.utils.timezone import localtime
-import re
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
@@ -8,11 +7,8 @@ from rest_framework.views import APIView
 
 from .analysis import analysis_response, save_analysis
 from .client import call_ai
+from .masking import mask_personal_information
 from .models import Message, Session
-
-
-def mask(text):
-    return re.sub(r"[\w.+-]+@[\w.-]+|\d(?:[ -]?\d){5,}", "[마스킹]", text)
 
 
 class ReplyModeInput(serializers.Serializer):
@@ -43,7 +39,7 @@ class Sessions(APIView):
         data.is_valid(raise_exception=True)
         row = Session.objects.create(
             owner=request.user,
-            title=mask(data.validated_data["title"]),
+            title=mask_personal_information(data.validated_data["title"]),
             reply_mode=data.validated_data["reply_mode"],
         )
         return Response({
@@ -91,7 +87,7 @@ class Messages(APIView):
         row = owned_session(request, pk)
         data = MessageInput(data=request.data)
         data.is_valid(raise_exception=True)
-        message = mask(data.validated_data["message"])
+        message = mask_personal_information(data.validated_data["message"])
         history = list(row.messages.order_by("-id").values("role", "content")[:20])
         reply = call_ai("chat", json={"message": message, "history": history[::-1]})
         with transaction.atomic():

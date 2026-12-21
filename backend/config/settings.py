@@ -41,7 +41,7 @@ REST_FRAMEWORK = {
 # Application definition
 
 INSTALLED_APPS = [
-    "corsheaders", "rest_framework", "rest_framework_simplejwt.token_blacklist", "finsiren", "accounts",
+    "corsheaders", "rest_framework", "rest_framework_simplejwt.token_blacklist", "finsiren", "accounts", "community",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
