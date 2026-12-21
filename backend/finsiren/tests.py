@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from rest_framework.test import APITestCase
 
 from ai.main import app
+from finsiren.models import Analysis, Message
 
 BASE = "/api/v1/finsiren/"
 AI = "/internal/v1/finsiren/"
@@ -20,8 +21,8 @@ class ContractTests(APITestCase):
 
     def test_routes_from_spec(self):
         spec = Path(settings.BASE_DIR).parent / "docs" / "FinSiren_API_명세서.md"
-        rows = re.findall(r"\| ((?:AI|API)-\d+) \| [^|]+ \| (GET|POST|DELETE) \| `([^`]+)`", spec.read_text())
-        self.assertEqual(len(rows), 22)
+        rows = re.findall(r"\| ((?:AI|API)-\d+) \| [^|]+ \| (GET|POST|DELETE|PATCH) \| `([^`]+)`", spec.read_text())
+        self.assertEqual(len(rows), 23)
         paths = app.openapi()["paths"]
         for code, method, url in rows:
             with self.subTest(code=code):
@@ -35,16 +36,51 @@ class ContractTests(APITestCase):
         url = BASE + "accounts/"
         credentials = {"username": "tester", "password": "RiverMango1234!"}
         signup = self.client.post(url + "signup/", {
-            **credentials, "password_confirm": credentials["password"], "email": "a@example.com"
+            **credentials, "password_confirm": credentials["password"], "nickname": "핀사이렌",
+            "age_group": "60대 이상",
         }, format="json")
         self.assertEqual(signup.status_code, 201, signup.content)
-        self.assertEqual(set(signup.json()), {"id", "username", "email"})
+        profile = {
+            "id": signup.json()["id"], "username": "tester", "nickname": "핀사이렌",
+            "age_group": "60대 이상", "easy_mode": True,
+        }
+        self.assertEqual(signup.json(), profile)
+        user = User.objects.get(pk=profile["id"])
+        self.assertEqual(user.email, "")
+        self.assertTrue(user.profile.easy_mode)
         tokens = self.client.post(url + "login/", credentials, format="json").json()
+        self.assertEqual(tokens["user"], profile)
         data = {"refresh": tokens["refresh"]}
         self.assertEqual(self.client.post(url + "token/refresh/", data, format="json").status_code, 200)
         self.client.credentials(HTTP_AUTHORIZATION="Bearer " + tokens["access"])
         self.assertEqual(self.client.post(url + "logout/", data, format="json").status_code, 200)
         self.assertEqual(self.client.post(url + "token/refresh/", data, format="json").status_code, 401)
+
+    def test_signup_profile_validation(self):
+        url = BASE + "accounts/signup/"
+        payload = {
+            "username": "tester", "password": "RiverMango1234!",
+            "password_confirm": "RiverMango1234!",
+        }
+        self.assertEqual(self.client.post(url, payload, format="json").status_code, 400)
+        payload["nickname"] = "핀사이렌"
+        invalid = self.client.post(url, {**payload, "age_group": "미정"}, format="json")
+        self.assertEqual(invalid.status_code, 400)
+        response = self.client.post(url, payload, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertIsNone(response.json()["age_group"])
+        self.assertIs(response.json()["easy_mode"], False)
+
+    def test_login_with_existing_account_without_profile(self):
+        user = User.objects.create_user("existing", password="RiverMango1234!")
+        response = self.client.post(BASE + "accounts/login/", {
+            "username": user.username, "password": "RiverMango1234!",
+        }, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["user"], {
+            "id": user.pk, "username": "existing", "nickname": None,
+            "age_group": None, "easy_mode": False,
+        })
 
     def test_information(self):
         for name in ("faq", "fraud", "finance"):
@@ -59,20 +95,53 @@ class ContractTests(APITestCase):
         self.assertEqual(self.client.get(url).status_code, 401)
         owner = User.objects.create_user("owner")
         self.client.force_authenticate(owner)
-        session = self.client.post(url, {}, format="json").json()
+        created = self.client.post(url, {}, format="json")
+        self.assertEqual(created.status_code, 201)
+        session = created.json()
         self.assertTrue(session["created_at"].endswith("+09:00"), session)
+        listing = self.client.get(url)
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual([item["id"] for item in listing.json()], [session["id"]])
         detail = url + str(session["id"]) + "/"
+        mode = BASE + f"conversations/{session['id']}/"
+        self.assertEqual(session["reply_mode"], "CHAT")
+        changed = self.client.patch(mode, {"reply_mode": "VOICE"}, format="json")
+        self.assertEqual(changed.status_code, 200)
+        self.assertEqual(changed.json()["reply_mode"], "VOICE")
+        self.assertEqual(self.client.get(detail).json()["reply_mode"], "VOICE")
+        self.assertEqual(self.client.patch(mode, {"reply_mode": "MP3"}, format="json").status_code, 400)
         with TestClient(app) as internal, patch("finsiren.client.requests.post", side_effect=lambda url, headers, json, **kw: internal.post(AI + "chat", headers=headers, json=json)):
-            response = self.client.post(detail + "messages/", {"message": "010-1234-5678"}, format="json")
+            response = self.client.post(detail + "messages/", {"message": "010-1234-5678", "input_mode": "VOICE"}, format="json")
             self.assertEqual(response.status_code, 201, response.content)
-        messages = self.client.get(detail).json()["messages"]
+        stored = self.client.get(detail)
+        self.assertEqual(stored.status_code, 200)
+        messages = stored.json()["messages"]
+        self.assertEqual([item["role"] for item in messages], ["user", "assistant"])
+        reply = response.json()
+        self.assertEqual([item["id"] for item in messages], [reply["user_message_id"], reply["assistant_message_id"]])
         self.assertEqual(messages[0]["content"], "[마스킹]")
-        self.assertEqual(messages[1]["analysis"]["risk_level"], "unknown")
+        self.assertEqual(messages[1]["content"], reply["answer"])
+        self.assertEqual(messages[0]["analysis"]["risk_level"], "unknown")
+        self.assertEqual(messages[0]["input_mode"], "VOICE")
+        self.assertEqual(messages[1]["input_mode"], "VOICE")
+        self.assertNotIn("analysis", messages[1])
+        self.assertTrue(Analysis.objects.filter(message_id=messages[0]["id"]).exists())
         self.client.force_authenticate(User.objects.create_user("other"))
         self.assertEqual(self.client.get(url).json(), [])
+        self.assertEqual(self.client.patch(mode, {"reply_mode": "CHAT"}, format="json").status_code, 404)
+        self.assertEqual(self.client.get(detail).status_code, 404)
+        self.assertEqual(
+            self.client.post(detail + "messages/", {"message": "테스트"}, format="json").status_code,
+            404,
+        )
         self.assertEqual(self.client.delete(detail).status_code, 404)
         self.client.force_authenticate(owner)
-        self.assertEqual(self.client.delete(detail).status_code, 204)
+        deleted = self.client.delete(detail)
+        self.assertEqual(deleted.status_code, 204)
+        self.assertEqual(deleted.content, b"")
+        self.assertEqual(self.client.get(detail).status_code, 404)
+        self.assertFalse(Message.objects.filter(session_id=session["id"]).exists())
+        self.assertFalse(Analysis.objects.filter(message_id=messages[0]["id"]).exists())
 
     def test_voice(self):
         self.client.force_authenticate(User.objects.create_user("speaker"))

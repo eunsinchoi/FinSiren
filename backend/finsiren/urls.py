@@ -10,6 +10,7 @@ urlpatterns = [
     path("chat/sessions/", chat.Sessions.as_view()),
     path("chat/sessions/<int:pk>/", chat.SessionDetail.as_view()),
     path("chat/sessions/<int:pk>/messages/", chat.Messages.as_view()),
+    path("conversations/<int:pk>/", chat.ConversationMode.as_view()),
     path("voice/stt/", voice.STT.as_view()),
     path("voice/tts/", voice.TTS.as_view()),
     path("faq/", views.FAQView.as_view()),
