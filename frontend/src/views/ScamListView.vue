@@ -36,10 +36,21 @@ const visibleScams = computed(() =>
   route.query.from ? scams.value.filter((scam) => scam.category === route.query.from) : scams.value,
 )
 
+// 서버가 10개씩 나눠 보내므로 다음 페이지가 없을 때까지 받아옴
+async function fetchAllScams() {
+  const all = []
+  let hasNext = true
+  for (let page = 1; hasNext; page++) {
+    const { data } = await api.get('fraud/', { params: { page } })
+    all.push(...data.results)
+    hasNext = Boolean(data.next)
+  }
+  return all
+}
+
 onMounted(async () => {
   try {
-    const { data } = await api.get('fraud/')
-    scams.value = data.results
+    scams.value = await fetchAllScams()
   } catch (err) {
     error.value = getErrorMessage(err)
   } finally {
