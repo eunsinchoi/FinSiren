@@ -25,6 +25,8 @@
 | API-002 | 회원관리 | POST | `/api/v1/finsiren/accounts/login/` | 사용자 인증 및 JWT 발급 | 불필요 | 높음 |
 | API-003 | 회원관리 | POST | `/api/v1/finsiren/accounts/logout/` | Refresh Token 무효화 및 로그아웃 | 필요 (Bearer Access Token) | 높음 |
 | API-004 | 회원관리 | POST | `/api/v1/finsiren/accounts/token/refresh/` | Access Token 재발급 | Refresh Token 필요 | 높음 |
+| API-019 | 회원관리 | GET | `/api/v1/finsiren/accounts/me/` | 내 정보 조회 | 필요 (Bearer Access Token) | 보통 |
+| API-020 | 회원관리 | PATCH | `/api/v1/finsiren/accounts/me/` | 내 정보·쉬운 화면 설정 변경 | 필요 (Bearer Access Token) | 보통 |
 | API-005 | 챗봇 | POST | `/api/v1/finsiren/chat/sessions/` | 새로운 대화 세션 생성 | 필요 (Bearer Access Token) | 높음 |
 | API-006 | 챗봇 | GET | `/api/v1/finsiren/chat/sessions/` | 본인의 대화 목록 조회 | 필요 (Bearer Access Token) | 높음 |
 | API-007 | 챗봇 | GET | `/api/v1/finsiren/chat/sessions/{id}/` | 대화 상세 및 메시지 조회 | 필요 (Bearer Access Token, 대화 소유자) | 높음 |
@@ -38,6 +40,7 @@
 | API-015 | 금융사기 정보 | GET | `/api/v1/finsiren/fraud/{id}/` | 금융사기 정보 상세 조회 | 불필요 | 낮음 |
 | API-016 | 추가 금융정보 | GET | `/api/v1/finsiren/finance/` | 추가 금융정보 목록 조회 | 불필요 | 낮음 |
 | API-017 | 추가 금융정보 | GET | `/api/v1/finsiren/finance/{id}/` | 추가 금융정보 상세 조회 | 불필요 | 낮음 |
+| API-018 | 챗봇 | PATCH | `/api/v1/finsiren/conversations/{id}/` | AI 답변 모드 변경 | 필요 (Bearer Access Token, 대화 소유자) | 높음 |
 | AI-001 | 내부 AI | GET | `/internal/v1/finsiren/health` | AI 서버 및 모델 준비 상태 확인 | 내부 네트워크 접근 제한 | 높음 |
 | AI-002 | 내부 AI | POST | `/internal/v1/finsiren/chat` | 의도 분류, 금융 문자 해석, 스미싱 분석 및 답변 생성 | 필요 (내부 서비스 인증) | 높음 |
 | AI-003 | 내부 AI | POST | `/internal/v1/finsiren/predict/smishing` | 스미싱 분류 모델 추론 | 필요 (내부 서비스 인증) | 높음 |
@@ -46,7 +49,7 @@
 
 ## 3. 서비스 API 상세 명세
 
-인증이 필요한 서비스 요청은 `Authorization: Bearer <access_token>` 헤더를 사용한다. `{id}`는 정수형 경로 변수이며, GET 및 DELETE 요청은 본문을 사용하지 않는다. POST의 JSON 필드는 별도 표기하지 않는 한 필수이며, 대화 제목, STT 언어, TTS 언어 및 속도는 선택 항목이다. 응답 예시는 실제 호출 결과가 아닌 설계용 예시이다.
+인증이 필요한 서비스 요청은 `Authorization: Bearer <access_token>` 헤더를 사용한다. `{id}`는 정수형 경로 변수이며, GET 및 DELETE 요청은 본문을 사용하지 않는다. POST의 JSON 필드는 별도 표기하지 않는 한 필수이며, 대화 제목, 답변 모드, 메시지 입력 방식, STT 언어, TTS 언어 및 속도는 선택 항목이다. 응답 예시는 실제 호출 결과가 아닌 설계용 예시이다.
 
 ### 회원관리
 
@@ -57,7 +60,7 @@
 | Method | POST |
 | Endpoint | `/api/v1/finsiren/accounts/signup/` |
 | 설명 | 사용자 계정 생성 |
-| Request | username, password, password_confirm, email |
+| Request | username, password, password_confirm, nickname, age_group (선택) |
 | Response | JSON (아래 예시 참조) |
 | Status Code | 201 Created |
 | 인증 필요 여부 | 불필요 |
@@ -70,7 +73,8 @@
   "username": "user01",
   "password": "Example1234!",
   "password_confirm": "Example1234!",
-  "email": "user@example.com"
+  "nickname": "핀사이렌",
+  "age_group": "60대 이상"
 }
 ```
 
@@ -80,9 +84,13 @@
 {
   "id": 1,
   "username": "user01",
-  "email": "user@example.com"
+  "nickname": "핀사이렌",
+  "age_group": "60대 이상",
+  "easy_mode": true
 }
 ```
+
+닉네임은 1~30자다. 연령대는 `10대 미만`, `10대`, `20대`, `30대`, `40대`, `50대`, `60대`, `70대`, `80대`, `90대`, `60대 이상` 중 하나를 선택한다. 생략하거나 `null`을 보낼 수 있다. `easy_mode`는 서버가 설정하며 60대 이상은 `true`, 그 외 또는 연령대 미선택은 `false`다.
 
 ---
 
@@ -116,10 +124,15 @@
   "refresh": "refresh_token",
   "user": {
     "id": 1,
-    "username": "user01"
+    "username": "user01",
+    "nickname": "핀사이렌",
+    "age_group": "60대 이상",
+    "easy_mode": true
   }
 }
 ```
+
+프로필을 입력한 적이 없는 기존 계정은 `nickname`과 `age_group`을 `null`, `easy_mode`를 `false`로 반환한다.
 
 ---
 
@@ -185,6 +198,34 @@
 
 ---
 
+#### API-019. 내 정보 조회
+
+인증 후 `GET /api/v1/finsiren/accounts/me/`를 호출하면 `200 OK`와 로그인 응답의 `user`와 같은 객체를 반환한다.
+
+```json
+{
+  "id": 1,
+  "username": "user01",
+  "nickname": "핀사이렌",
+  "age_group": "60대 이상",
+  "easy_mode": true
+}
+```
+
+#### API-020. 내 정보·쉬운 화면 설정 변경
+
+인증 후 `PATCH /api/v1/finsiren/accounts/me/`에 바꿀 필드만 보낸다. `nickname`은 1~30자, `age_group`은 가입과 같은 선택값 또는 `null`, `easy_mode`는 불리언이다. 아이디와 회원 권한은 이 요청으로 변경할 수 없다. 연령대만 바꿔도 기존 쉬운 화면 설정을 유지한다.
+
+```json
+{
+  "easy_mode": false
+}
+```
+
+성공하면 `200 OK`와 변경된 내 정보 객체를 반환한다. 잘못된 값은 `400`, 인증 실패는 `401`을 반환한다.
+
+---
+
 ### 챗봇
 
 #### API-005. 새로운 대화 세션 생성
@@ -194,7 +235,7 @@
 | Method | POST |
 | Endpoint | `/api/v1/finsiren/chat/sessions/` |
 | 설명 | 새로운 대화 세션 생성 |
-| Request | title |
+| Request | title (최대 100자, 기본 새로운 대화), reply_mode (CHAT 또는 VOICE, 기본 CHAT) |
 | Response | JSON (아래 예시 참조) |
 | Status Code | 201 Created |
 | 인증 필요 여부 | 필요 (Bearer Access Token) |
@@ -204,7 +245,8 @@
 
 ```json
 {
-  "title": "새로운 대화"
+  "title": "새로운 대화",
+  "reply_mode": "CHAT"
 }
 ```
 
@@ -214,6 +256,7 @@
 {
   "id": 1,
   "title": "새로운 대화",
+  "reply_mode": "CHAT",
   "created_at": "2026-12-11T12:00:00+09:00"
 }
 ```
@@ -239,6 +282,7 @@
   {
     "id": 1,
     "title": "스미싱 문자 분석",
+    "reply_mode": "CHAT",
     "updated_at": "2026-12-11T12:00:00+09:00"
   }
 ]
@@ -264,17 +308,20 @@
 {
   "id": 1,
   "title": "스미싱 문자 분석",
+  "reply_mode": "CHAT",
   "messages": [
     {
       "id": 1,
       "role": "user",
-      "content": "이 문자가 스미싱인가요?"
+      "content": "이 문자가 스미싱인가요?",
+      "input_mode": "TEXT",
+      "analysis": null
     },
     {
       "id": 2,
       "role": "assistant",
       "content": "문자 내용을 입력해 주세요.",
-      "analysis": null,
+      "input_mode": "TEXT",
       "sources": []
     }
   ]
@@ -304,7 +351,7 @@
 | Method | POST |
 | Endpoint | `/api/v1/finsiren/chat/sessions/{id}/messages/` |
 | 설명 | 금융 문자 해석, 스미싱 위험 분석 및 챗봇 응답 생성 |
-| Request | message |
+| Request | message, input_mode (TEXT 또는 VOICE, 기본 TEXT) |
 | Response | JSON (아래 예시 참조) |
 | Status Code | 201 Created |
 | 인증 필요 여부 | 필요 (Bearer Access Token, 대화 소유자) |
@@ -315,7 +362,8 @@
 
 ```json
 {
-  "message": "고객님 계좌가 정지되었습니다. 본인인증을 진행해 주세요. 이 문자가 스미싱인가요?"
+  "message": "고객님 계좌가 정지되었습니다. 본인인증을 진행해 주세요. 이 문자가 스미싱인가요?",
+  "input_mode": "TEXT"
 }
 ```
 
@@ -341,6 +389,16 @@
   "created_at": "2026-12-11T12:00:00+09:00"
 }
 ```
+
+---
+
+#### API-018. AI 답변 모드 변경
+
+`PATCH /api/v1/finsiren/conversations/{id}/`에 `{"reply_mode": "VOICE"}`를 보내 대화의 답변 모드를 저장한다. 값은 `CHAT` 또는 `VOICE`이며, 대화 소유자의 Bearer Access Token이 필요하다. 성공하면 `200 OK`와 `{"id": 1, "reply_mode": "VOICE"}`를 반환한다.
+
+`VOICE` 모드에서는 Vue가 챗봇 답변 텍스트를 Django의 API-011(`POST /api/v1/finsiren/voice/tts/`)에 보낸다. Django가 내부 FastAPI에 합성을 요청하고, FastAPI가 GMS 음성 모델을 호출한다. Vue는 Django에서 받은 MP3를 재생한다. GMS 키는 백엔드에서 관리한다.
+
+대화 상세에서 분석은 사용자 메시지에 붙고 출처는 챗봇 메시지에 붙는다. 챗봇 메시지의 `input_mode`에는 그 답변을 요청한 사용자 입력 방식을 기록한다.
 
 ---
 
@@ -744,6 +802,8 @@
 
 ## 7. API 호출 흐름
 
+AI 요청은 Vue → Django REST Framework → 내부 FastAPI → GMS로 처리한다. Django는 인증과 대화 기록을 관리하고, FastAPI는 서버에 보관한 GMS 키로 문자 분석·후속 질문용 LLM과 STT·TTS를 호출한다. Safe Browsing 연동 위치도 FastAPI로 정한다.
+
 ```mermaid
 flowchart TD
     U[사용자 / Vue.js] --> D[Django REST Framework]
@@ -754,7 +814,7 @@ flowchart TD
     D --> E[금융감독원 API]
 ```
 
-음성 이용 흐름: API-010(STT) → API-009(챗봇 분석) → API-011(TTS). 문자 입력은 API-009를 직접 호출한다. Django에서 인증과 대화 기록을 관리하고 FastAPI에서 AI 추론을 수행한다.
+음성 질문은 API-010(STT)으로 변환한 결과를 API-009에 전달한다. 문자 입력은 API-009로 보낸다. 답변 모드가 `VOICE`이면 Vue가 Django의 API-011에 합성을 요청하고 반환된 MP3를 재생한다.
 
 ## 8. 공통 오류 응답
 
@@ -796,7 +856,7 @@ flowchart TD
 
 ## 10. 구현 범위 및 확인 사항
 
-- 서비스 API 17개, 내부 AI API 5개, 외부 API 연동 후보 2개로 구성한다.
+- 서비스 API 20개, 내부 AI API 5개, 외부 API 연동 후보 2개로 구성한다.
 - 원본 기획서의 로그인, 회원가입, 챗봇, FAQ, 금융사기 정보, 추가 금융정보 기능을 반영한다.
-- JWT, 대화 저장, AI 모델 및 RAG 구성은 설계 제안이며 팀의 ERD 및 모델 입출력 확정 후 조정한다.
+- 1차 구현은 GMS 텍스트 모델·Whisper-1·GPT-4o mini TTS를 사용한다. 별도 스미싱 분류 모델 학습·평가와 AI-003 실추론 연결은 일정에 여유가 있을 때 진행한다.
 - 본 명세는 구현 전 설계 문서이며 API 호출 테스트 및 성능 검증은 수행하지 않았다.
