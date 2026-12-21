@@ -6,12 +6,21 @@ import { useAuthStore } from '@/stores/auth'
 // 서버가 AI 답변을 최대 60초 기다리므로 그보다 길게
 const AI_TIMEOUT = 70000
 
-// 첫 메시지를 대화 제목으로 사용 (서버 제한 200자, 개인정보는 서버가 가림)
+const TITLE_LENGTH = 30 // 서버 제한은 100자
+// 이메일과 긴 숫자(전화번호, 계좌번호). 서버의 masking.py와 같은 기준
+const PERSONAL_INFO = /[\w.%+-]+@[\w-]+(?:\.[\w-]+)+|\+?\(?\d(?:[ .()-]{0,3}\d){5,}\)?/g
+
+// 첫 메시지를 짧게 줄여 대화 제목으로 사용
 function makeTitle(text) {
-  const title = text.replace(/\s+/g, ' ')
-  if (title.length <= 200) return title
-  // 전화번호 중간에서 잘리면 서버가 알아보지 못하므로 끝에 걸린 숫자는 버림
-  return title.slice(0, 200).replace(/[\d -]+$/, '') || '새로운 대화'
+  const title = text
+    .replace(/\[(?:web|국제|국외)발신\]/gi, '')
+    .replace(/(?:https?:\/\/|www\.)\S+/gi, '')
+    // 중간에서 잘리면 서버가 알아보지 못하므로 자르기 전에 먼저 가림
+    .replace(PERSONAL_INFO, '[마스킹]')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!title) return '새로운 대화'
+  return title.length > TITLE_LENGTH ? `${title.slice(0, TITLE_LENGTH).trim()}…` : title
 }
 
 export const useChatStore = defineStore('chat', () => {

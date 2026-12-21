@@ -1,12 +1,14 @@
 <script setup>
 const model = defineModel({ type: String, default: '' })
 
+// value는 서버가 받는 값과 같아야 함
 const options = [
-  { value: '20', label: '20대 이하' },
-  { value: '30', label: '30대' },
-  { value: '40', label: '40대' },
-  { value: '50', label: '50대' },
-  { value: '60', label: '60대 이상' },
+  { value: '10대', label: '10대' },
+  { value: '20대', label: '20대' },
+  { value: '30대', label: '30대' },
+  { value: '40대', label: '40대' },
+  { value: '50대', label: '50대' },
+  { value: '60대 이상', label: '60대 이상' },
   { value: '', label: '선택 안 함' },
 ]
 </script>

@@ -9,7 +9,7 @@ import { useAuthStore } from '@/stores/auth'
 const auth = useAuthStore()
 const router = useRouter()
 
-const form = reactive({ username: '', email: '', password: '', password_confirm: '', nickname: '' })
+const form = reactive({ username: '', password: '', password_confirm: '', nickname: '' })
 const passwordRules = computed(() => [
   { label: '8자 이상', ok: form.password.length >= 8 },
   {
@@ -22,14 +22,14 @@ const error = ref('')
 const loading = ref(false)
 
 // 서버 에러 앞에 붙는 영어 필드명을 한글로 변경
-const FIELD_NAMES = { username: '아이디', email: '이메일', password: '비밀번호' }
+const FIELD_NAMES = { username: '아이디', password: '비밀번호', nickname: '닉네임' }
 function toKorean(message) {
-  return message.replace(/^(username|email|password) /, (_, field) => `${FIELD_NAMES[field]}: `)
+  return message.replace(/^(username|password|nickname) /, (_, field) => `${FIELD_NAMES[field]}: `)
 }
 
 // 서버가 비밀번호를 거절한 이유별 안내 문구
 const PASSWORD_ERRORS = {
-  PASSWORD_TOO_SIMILAR: '비밀번호가 아이디나 이메일과 비슷해요. 다른 비밀번호를 써 주세요.',
+  PASSWORD_TOO_SIMILAR: '비밀번호가 아이디와 비슷해요. 다른 비밀번호를 써 주세요.',
   PASSWORD_TOO_COMMON: '너무 흔한 비밀번호예요. 다른 비밀번호를 써 주세요.',
   UNIQUE: '이미 쓰고 있는 아이디예요. 다른 아이디를 써 주세요.',
 }
@@ -50,7 +50,10 @@ async function handleSignup() {
       ...form,
       age_group: ageGroup.value || null,
     })
-    // 60대 이상이면 서버가 큰 글씨 모드를 켜서 돌려줌
+
+
+
+    // 60대 이상이면 서버가 큰 화면 모드를 켜서 돌려줌
     if (data.easy_mode) auth.easyMode = true
 
     router.push({ name: 'login', query: { joined: '1' } })
@@ -74,10 +77,6 @@ async function handleSignup() {
     <label>
       아이디
       <input v-model="form.username" class="input" autocomplete="username" required />
-    </label>
-    <label>
-      이메일
-      <input v-model="form.email" class="input" type="email" autocomplete="email" required />
     </label>
     <div>
       <label>
@@ -108,7 +107,7 @@ async function handleSignup() {
     </label>
     <label>
       닉네임
-      <input v-model="form.nickname" class="input" required />
+      <input v-model="form.nickname" class="input" maxlength="30" required />
     </label>
 
     <AgeGroupSelect v-model="ageGroup" />
