@@ -1,8 +1,9 @@
 from django.conf import settings
+from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 
-class UserProfile(models.Model):
+class User(AbstractUser):
     class AgeGroup(models.TextChoices):
         UNDER_10 = "10대 미만"
         TEENS = "10대"
@@ -16,12 +17,13 @@ class UserProfile(models.Model):
         NINETIES = "90대"
         SIXTY_PLUS = "60대 이상"
 
-    user = models.OneToOneField(
-        settings.AUTH_USER_MODEL, related_name="profile", on_delete=models.CASCADE,
-    )
-    nickname = models.CharField(max_length=30)
+    id = models.AutoField(primary_key=True)
+    nickname = models.CharField(max_length=30, null=True, blank=True)
     age_group = models.CharField(max_length=10, choices=AgeGroup.choices, null=True, blank=True)
     easy_mode = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "users"
 
 
 class Session(models.Model):
