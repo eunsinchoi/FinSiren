@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import ChatSidebar from '@/components/chat/ChatSidebar.vue'
+import HistoryDrawer from '@/components/chat/HistoryDrawer.vue'
 import NavBar from '@/components/common/NavBar.vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -14,8 +15,12 @@ const showSidebar = computed(() => auth.isLoggedIn && ['home', 'chat'].includes(
 
 <template>
   <NavBar />
-  <div class="layout">
-    <ChatSidebar v-if="showSidebar" />
+  <div class="layout" :class="{ 'with-history': showSidebar }">
+    <!-- 넓은 화면은 사이드바, 좁은 화면은 ≡ 버튼으로 대화 기록을 보여줌 -->
+    <template v-if="showSidebar">
+      <ChatSidebar />
+      <HistoryDrawer />
+    </template>
     <main class="container">
       <RouterView />
     </main>
@@ -38,5 +43,15 @@ const showSidebar = computed(() => auth.isLoggedIn && ['home', 'chat'].includes(
 main {
   flex: 1;
   min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .with-history {
+    flex-direction: column;
+  }
+  .with-history main {
+    width: 100%;
+    padding-top: 0.25rem;
+  }
 }
 </style>

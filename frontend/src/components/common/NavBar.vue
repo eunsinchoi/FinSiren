@@ -4,6 +4,7 @@ import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import EasyModeToggle from './EasyModeToggle.vue'
 import FinMascot from './FinMascot.vue'
+import ScrollRow from './ScrollRow.vue'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -27,35 +28,33 @@ async function handleLogout() {
       <EasyModeToggle />
     </div>
 
-    <nav class="menu center">
-      <!-- 지난 대화(/chat/:id)를 볼 때도 현재 메뉴로 표시 -->
-      <RouterLink
-        v-if="auth.isLoggedIn"
-        :to="{ name: 'home' }"
-        class="chat-link"
-        :class="{ 'router-link-active': route.name === 'chat' }"
-      >
-        대화하기
-      </RouterLink>
-      <RouterLink
-        v-if="auth.isLoggedIn"
-        :to="{ name: 'post-list' }"
-        :class="{ 'router-link-active': ['post-detail', 'post-form'].includes(route.name) }"
-      >
-        커뮤니티
-      </RouterLink>
-      <RouterLink
-        :to="{ name: 'scam-list' }"
-        :class="{ 'router-link-active': route.name === 'scam-detail' }"
-      >
-        사기 유형
-      </RouterLink>
-      <RouterLink :to="{ name: 'faq' }">FAQ</RouterLink>
-      <!-- 넓은 화면에서는 왼쪽 사이드바(ChatSidebar)가 대신함 -->
-      <RouterLink v-if="auth.isLoggedIn" :to="{ name: 'history' }" class="history-link">
-        내 대화 기록
-      </RouterLink>
-    </nav>
+    <ScrollRow class="center">
+      <nav class="menu">
+        <!-- 지난 대화(/chat/:id)를 볼 때도 현재 메뉴로 표시 -->
+        <RouterLink
+          v-if="auth.isLoggedIn"
+          :to="{ name: 'home' }"
+          class="chat-link"
+          :class="{ 'router-link-active': route.name === 'chat' }"
+        >
+          대화하기
+        </RouterLink>
+        <RouterLink
+          v-if="auth.isLoggedIn"
+          :to="{ name: 'post-list' }"
+          :class="{ 'router-link-active': ['post-detail', 'post-form'].includes(route.name) }"
+        >
+          커뮤니티
+        </RouterLink>
+        <RouterLink
+          :to="{ name: 'scam-list' }"
+          :class="{ 'router-link-active': route.name === 'scam-detail' }"
+        >
+          사기 유형
+        </RouterLink>
+        <RouterLink :to="{ name: 'faq' }">FAQ</RouterLink>
+      </nav>
+    </ScrollRow>
 
     <div class="menu account">
       <button v-if="auth.isLoggedIn" type="button" class="logout" @click="handleLogout">
@@ -86,14 +85,11 @@ async function handleLogout() {
   align-items: center;
   gap: 0.5rem 1rem;
 }
-.center {
+.center .menu {
   justify-content: center;
 }
 .account {
   justify-content: flex-end;
-}
-.history-link {
-  display: none;
 }
 .logo {
   display: flex;
@@ -152,9 +148,6 @@ async function handleLogout() {
   .center {
     grid-row: 2;
     grid-column: 1 / -1;
-  }
-  .history-link {
-    display: inline;
   }
 }
 </style>

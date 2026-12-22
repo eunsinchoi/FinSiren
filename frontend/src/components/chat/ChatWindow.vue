@@ -35,6 +35,12 @@ const sending = ref(false)
 const bottom = ref(null)
 let mounted = true
 
+// 새 대화를 열면 핀이가 입력하는 듯 점을 보여준 뒤 인사함 (지난 대화와 움직임 줄이기 설정에서는 생략)
+const isNew = !props.id
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const greeted = ref(!isNew || reduceMotion)
+const greetTimer = greeted.value ? null : setTimeout(() => (greeted.value = true), 1000)
+
 onMounted(async () => {
   if (!props.id) {
     chat.startNew()
@@ -51,6 +57,7 @@ onMounted(async () => {
 })
 onUnmounted(() => {
   mounted = false
+  clearTimeout(greetTimer)
   // 새 대화가 자기 주소로 옮겨갈 때는 읽던 답변을 끊지 않음
   if (Number(router.currentRoute.value.params.id) !== chat.currentId) {
     window.speechSynthesis?.cancel()
@@ -132,6 +139,24 @@ function handleEnter(event) {
   handleSend()
 }
 
+// 새 말풍선이 톡 나타나는 애니메이션. 값은 메시지가 생긴 시각이고, 없으면 재생하지 않음
+// (첫 답변 뒤 주소가 바뀌어 화면을 다시 그려도 처음부터가 아니라 이어서 재생)
+const POP_TIME = 350
+const vPop = {
+  mounted(el, { value }) {
+    const elapsed = Date.now() - value
+    if (!value || reduceMotion || elapsed >= POP_TIME) return
+    el.animate(
+      [
+        { opacity: 0, transform: 'translateY(0.5rem) scale(0.9)' },
+        { opacity: 1, transform: 'scale(1.03)', offset: 0.6 },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: POP_TIME, easing: 'ease-out' },
+    ).currentTime = elapsed
+  },
+}
+
 // 말풍선이 늘어나면 맨 아래로 이동
 watch(
   () => [chat.messages.length, sending.value],
@@ -145,9 +170,7 @@ watch(
 <template>
   <section class="chat" :class="mode">
     <header class="mode-bar">
-      <span class="mode-name">{{
-        isVoice ? '핀이가 소리 내어 답해요' : '핀이가 글자로만 답해요'
-      }}</span>
+      <span class="mode-name">{{ isVoice ? '소리 내어 답해요' : '글자로만 답해요' }}</span>
       <div class="mode-toggle" role="group" aria-label="모드 선택">
         <button
           type="button"
@@ -169,11 +192,18 @@ watch(
     </header>
 
     <div class="messages" role="log">
-      <ChatBubble
+      <ChatBubble v-if="!greeted" key="typing" v-pop="Date.now()"
+        ><span class="typing" aria-label="핀이가 입력하는 중"><i /><i /><i /></span
+      ></ChatBubble>
+      <ChatBubble v-else key="greeting" v-pop="isNew && Date.now()"
         >안녕하세요! 금융 문자 지킴이 핀이예요. 받은 문자를 아래 칸에 붙여넣어 주세요.</ChatBubble
       >
       <p v-if="loading" class="notice">대화를 불러오는 중...</p>
-      <ChatBubble v-for="message in chat.messages" :key="message.id" :mine="message.role === 'user'"
+      <ChatBubble
+        v-for="message in chat.messages"
+        :key="message.id"
+        v-pop="chat.arrivedAt[message.id]"
+        :mine="message.role === 'user'"
         >{{ message.content
         }}<button
           v-if="isVoice && message.role === 'assistant'"
@@ -184,7 +214,10 @@ watch(
           🔊 다시 듣기
         </button></ChatBubble
       >
-      <ChatBubble v-if="sending">핀이가 확인하고 있어요. 잠시만 기다려 주세요...</ChatBubble>
+      <ChatBubble v-if="sending" v-pop="Date.now()"
+        >핀이가 확인하고 있어요. 잠시만 기다려 주세요
+        <span class="typing" aria-hidden="true"><i /><i /><i /></span
+      ></ChatBubble>
     </div>
 
     <form class="composer" @submit.prevent="handleSend">
@@ -363,6 +396,40 @@ watch(
   flex-direction: column;
   gap: 1rem;
   padding-bottom: 1.5rem;
+}
+/* 핀이가 입력하는 중을 나타내는 점 세 개 */
+.typing {
+  display: inline-flex;
+  gap: 0.3rem;
+}
+.typing i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--mode-text);
+  animation: bounce 0.8s ease-in-out infinite;
+}
+.typing i:nth-child(2) {
+  animation-delay: 0.12s;
+}
+.typing i:nth-child(3) {
+  animation-delay: 0.24s;
+}
+@keyframes bounce {
+  0%,
+  60%,
+  100% {
+    opacity: 0.4;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-0.3rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .typing i {
+    animation: none;
+  }
 }
 /* 대화가 길어져도 입력칸은 항상 화면 아래에 */
 .composer {

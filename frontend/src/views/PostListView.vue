@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchAllPages, getErrorMessage } from '@/api'
+import ScrollRow from '@/components/common/ScrollRow.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const TABS = [
@@ -71,19 +72,21 @@ onMounted(async () => {
 <template>
   <h1>커뮤니티</h1>
 
-  <nav class="tabs" aria-label="글 목록 종류">
-    <RouterLink
-      v-for="tab in TABS"
-      :key="tab.label"
-      :to="{ query: { tab: tab.key, q: route.query.q } }"
-      replace
-      class="tab"
-      :class="{ selected: route.query.tab === tab.key }"
-      :aria-current="route.query.tab === tab.key ? 'true' : undefined"
-    >
-      {{ tab.label }}
-    </RouterLink>
-  </nav>
+  <ScrollRow>
+    <nav class="tabs" aria-label="글 목록 종류">
+      <RouterLink
+        v-for="tab in TABS"
+        :key="tab.label"
+        :to="{ query: { tab: tab.key, q: route.query.q } }"
+        replace
+        class="tab"
+        :class="{ selected: route.query.tab === tab.key }"
+        :aria-current="route.query.tab === tab.key ? 'true' : undefined"
+      >
+        {{ tab.label }}
+      </RouterLink>
+    </nav>
+  </ScrollRow>
 
   <p v-if="loading">불러오는 중...</p>
   <p v-else-if="error" class="error-text">{{ error }}</p>
@@ -148,27 +151,6 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.tab {
-  padding: 0.5rem 1.125rem;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-surface);
-}
-.tab:hover {
-  border-color: var(--color-primary);
-}
-.tab.selected {
-  border-color: var(--color-soft);
-  background: var(--color-soft);
-  color: var(--color-primary);
-  font-weight: 700;
-}
-
 table {
   width: 100%;
   margin-top: 1.25rem;
