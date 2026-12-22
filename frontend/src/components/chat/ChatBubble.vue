@@ -1,13 +1,17 @@
 <script setup>
 import FinMascot from '@/components/common/FinMascot.vue'
 
-defineProps({ mine: { type: Boolean, default: false } })
+// card는 문자 분석 결과처럼 내용이 많은 답변을 흰 카드로 보여줌
+defineProps({
+  mine: { type: Boolean, default: false },
+  card: { type: Boolean, default: false },
+})
 </script>
 
 <template>
   <div class="row" :class="{ mine }">
     <FinMascot v-if="!mine" size="2.5rem" />
-    <div class="bubble"><slot /></div>
+    <div class="bubble" :class="{ card }"><slot /></div>
   </div>
 </template>
 
@@ -31,6 +35,14 @@ defineProps({ mine: { type: Boolean, default: false } })
   background: var(--bubble-bg, #dbe7ff);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.bubble.card {
+  flex: 1;
+  max-width: 36rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: 18px;
+  background: var(--color-surface);
+  white-space: normal;
 }
 .mine .bubble {
   border-radius: 18px 4px 18px 18px;
