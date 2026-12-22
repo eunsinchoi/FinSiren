@@ -1,0 +1,112 @@
+[
+  {
+    "model": "finsiren.faq",
+    "pk": 1,
+    "fields": {
+      "category": "usage",
+      "question": "회원가입을 안 해도 쓸 수 있나요?",
+      "answer": "사기 유형과 자주 묻는 질문은 누구나 볼 수 있어요. 문자 분석 대화, 내 대화 기록, 커뮤니티는 회원가입 후 로그인해야 이용할 수 있어요. 분석한 대화는 '내 대화 기록'에 저장되어 나중에 다시 볼 수 있어요.",
+      "order": 6
+    }
+  },
+  {
+    "model": "finsiren.faq",
+    "pk": 2,
+    "fields": {
+      "category": "usage",
+      "question": "문자는 어떻게 넣나요?",
+      "answer": "채팅 모드에서 받은 문자를 길게 눌러 복사한 뒤 입력칸에 붙여 넣으면 돼요. 대화 모드에서는 '말하기' 버튼을 누르고 문자 내용이나 궁금한 점을 말로 물어보면 돼요.",
+      "order": 7
+    }
+  },
+  {
+    "model": "finsiren.faq",
+    "pk": 3,
+    "fields": {
+      "category": "usage",
+      "question": "채팅 모드와 대화 모드는 뭐가 다른가요?",
+      "answer": "대화 모드는 '말하기' 버튼을 눌러 말로 묻고, 답변을 소리로 들어요. 채팅 모드는 글자로 묻고 글자로 답을 봐요. '대화하기'를 누르면 모드를 고를 수 있고, 대화 중에도 대화창 위의 버튼으로 언제든 바꿀 수 있어요. 받은 문자를 그대로 붙여 넣으려면 채팅 모드가 편해요.",
+      "order": 8
+    }
+  },
+  {
+    "model": "finsiren.faq",
+    "pk": 4,
+    "fields": {
+      "category": "usage",
+      "question": "글씨가 너무 작아요.",
+      "answer": "화면 위쪽의 '큰 글씨'를 켜면 글씨와 버튼이 커져요. 가입할 때 연령대를 60대 이상으로 고르면 자동으로 켜져요.",
+      "order": 9
+    }
+  },
+  {
+    "model": "finsiren.faq",
+    "pk": 5,
+    "fields": {
+      "category": "privacy",
+      "question": "문자에 제 전화번호나 계좌번호가 있는데 괜찮나요?",
+      "answer": "전화번호, 계좌번호, 카드번호, 주민등록번호, 이메일은 AI에게 보내기 전에 자동으로 가려져요. 대화 기록에도 가려진 내용만 저장돼요.",
+      "order": 10
+    }
+  },
+  {
+    "model": "finsiren.faq",
+    "pk": 6,
+    "fields": {
+      "category": "privacy",
+      "question": "입력하면 안 되는 정보가 있나요?",
+      "answer": "비밀번호, OTP, 인증번호는 절대 입력하지 마세요. FinSiren은 이런 정보를 묻지 않아요.",
+      "order": 11
+    }
+  },
+  {
+    "model": "finsiren.faq",
+    "pk": 7,
+    "fields": {
+      "category": "response",
+      "question": "AI 판정은 믿어도 되나요?",
+      "answer": "AI 판정은 참고용이에요. 확실하지 않으면 '주의'로 알려 드리고, 판단할 근거가 부족하면 '판단 어려움'으로 알려 드려요. '판단 어려움'은 안전하다는 뜻이 아니니, 보낸 곳에 공식 번호로 직접 확인하세요.",
+      "order": 4
+    }
+  },
+  {
+    "model": "finsiren.faq",
+    "pk": 8,
+    "fields": {
+      "category": "response",
+      "question": "문자에 적힌 번호로 전화해서 확인해도 되나요?",
+      "answer": "안 돼요. 문자 속 번호는 사기범에게 연결될 수 있어요. 은행이나 기관의 공식 홈페이지에 나온 대표번호로 직접 전화하세요.",
+      "order": 3
+    }
+  },
+  {
+    "model": "finsiren.faq",
+    "pk": 9,
+    "fields": {
+      "category": "response",
+      "question": "문자 속 링크를 이미 눌렀어요.",
+      "answer": "카카오톡 '보호나라' 채널에 문자를 넣어 확인하거나 국번 없이 118(24시간 무료)에 상담하세요. 앱을 설치했거나 개인정보를 입력했다면, 거래 금융회사에 연락해 내 명의 계좌를 한꺼번에 지급정지해 달라고 하세요.",
+      "order": 2
+    }
+  },
+  {
+    "model": "finsiren.faq",
+    "pk": 10,
+    "fields": {
+      "category": "response",
+      "question": "이미 돈을 보냈어요.",
+      "answer": "바로 112에 신고하고, 돈을 보낸 금융회사 콜센터나 금융감독원(1332)에 전화해 지급정지와 피해구제를 신청하세요. 빨리 신청할수록 좋아요.",
+      "order": 1
+    }
+  },
+  {
+    "model": "finsiren.faq",
+    "pk": 11,
+    "fields": {
+      "category": "smishing",
+      "question": "스미싱이 무엇인가요?",
+      "answer": "문자로 사람을 속여 돈이나 개인정보를 빼 가는 사기예요. 은행, 택배 회사, 가족인 척하면서 링크를 누르거나 전화하게 만들어요.",
+      "order": 5
+    }
+  }
+]
