@@ -27,8 +27,6 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 DEBUG = os.getenv("DJANGO_DEBUG", "false").lower() == "true"
 ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 CORS_ALLOWED_ORIGINS = os.getenv("CORS_ALLOWED_ORIGINS", "").split(",") if os.getenv("CORS_ALLOWED_ORIGINS") else []
-AI_BASE_URL = os.getenv("AI_BASE_URL", "http://127.0.0.1:8001/internal/v1/finsiren")
-AI_SERVICE_TOKEN = os.getenv("AI_SERVICE_TOKEN", "")
 AUTH_USER_MODEL = "finsiren.User"
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],

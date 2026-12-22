@@ -9,10 +9,9 @@
 | 서비스 개요 | AI 기반 금융 문자 해독·스미싱 방어 음성 비서 |
 | Frontend | Vue.js |
 | Backend | Django REST Framework |
-| AI Server | FastAPI |
+| AI 처리 | Django 프로세스의 ai 서비스 모듈 |
 | 서비스 Base URL | `/api/v1/finsiren/` |
-| 내부 AI Base URL | `/internal/v1/finsiren/` |
-| 인증 방식 | JWT (Bearer Token), 내부 서비스 인증 |
+| 인증 방식 | JWT (Bearer Token) |
 | 데이터 형식 | JSON, multipart/form-data, audio/mpeg |
 
 본 문서는 프로젝트 기획서의 기능적 요구사항을 기반으로 작성한 설계 명세이다. 기술 스택, 인증 방식, 대화 저장 및 세부 필드는 구현 제안이며 실제 연동 및 테스트 전 확정이 필요하다. 모든 URL은 소문자로 통일한다. Django 앱 이름과 URL prefix는 별도로 설정한다.
@@ -42,11 +41,6 @@
 | API-017 | 추가 금융정보 | GET | `/api/v1/finsiren/finance/{id}/` | 추가 금융정보 상세 조회 | 불필요 | 낮음 |
 | API-018 | 챗봇 | PATCH | `/api/v1/finsiren/conversations/{id}/` | AI 답변 모드 변경 | 필요 (Bearer Access Token, 대화 소유자) | 높음 |
 | API-031 | 챗봇 | POST | `/api/v1/finsiren/chat/sessions/{id}/recommendations/{recommendation_id}/click/` | 사기 유형 추천 클릭 기록 | 필요 (Bearer Access Token, 대화 소유자) | 보통 |
-| AI-001 | 내부 AI | GET | `/internal/v1/finsiren/health` | AI 서버 및 모델 준비 상태 확인 | 내부 네트워크 접근 제한 | 높음 |
-| AI-002 | 내부 AI | POST | `/internal/v1/finsiren/chat` | 의도 분류, 금융 문자 해석, 스미싱 분석 및 답변 생성 | 필요 (내부 서비스 인증) | 높음 |
-| AI-003 | 내부 AI | POST | `/internal/v1/finsiren/predict/smishing` | 스미싱 분류 모델 추론 | 필요 (내부 서비스 인증) | 높음 |
-| AI-004 | 내부 AI | POST | `/internal/v1/finsiren/speech/stt` | 음성 인식 모델 추론 | 필요 (내부 서비스 인증) | 높음 |
-| AI-005 | 내부 AI | POST | `/internal/v1/finsiren/speech/tts` | 음성 합성 모델 추론 | 필요 (내부 서비스 인증) | 높음 |
 
 ## 3. 서비스 API 상세 명세
 
@@ -416,7 +410,7 @@
 
 `PATCH /api/v1/finsiren/conversations/{id}/`에 `{"reply_mode": "VOICE"}`를 보내 대화의 답변 모드를 저장한다. 값은 `CHAT` 또는 `VOICE`이며, 대화 소유자의 Bearer Access Token이 필요하다. 성공하면 `200 OK`와 `{"id": 1, "reply_mode": "VOICE"}`를 반환한다.
 
-`VOICE` 모드에서는 Vue가 챗봇 답변 텍스트를 Django의 API-011(`POST /api/v1/finsiren/voice/tts/`)에 보낸다. Django가 내부 FastAPI에 합성을 요청하고, FastAPI가 GMS 음성 모델을 호출한다. Vue는 Django에서 받은 MP3를 재생한다. GMS 키는 백엔드에서 관리한다.
+`VOICE` 모드에서는 Vue가 챗봇 답변 텍스트를 Django의 API-011(`POST /api/v1/finsiren/voice/tts/`)에 보낸다. Django가 AI 서비스 모듈을 통해 GMS 음성 모델을 호출한다. Vue는 Django에서 받은 MP3를 재생한다. GMS 키는 백엔드에서 관리한다.
 
 대화 상세에서 분석은 사용자 메시지에 붙고 출처는 챗봇 메시지에 붙는다. 챗봇 메시지의 `input_mode`에는 그 답변을 요청한 사용자 입력 방식을 기록한다.
 
@@ -667,152 +661,19 @@ API-009 응답과 API-007의 저장된 사용자 메시지 분석에 `recommenda
 
 ---
 
-## 4. FastAPI 내부 API 상세 명세
+## 4. Django 내부 AI 처리
 
-내부 API는 Django에서 호출하며 외부에 직접 공개하지 않는다. 내부 서비스 인증 방식은 배포 시 확정한다. AI-002는 동일 서버의 분류 함수를 직접 호출할 수 있으며 AI-003은 독립 추론 및 테스트용으로 제공한다.
+AI 처리는 Django 프로세스 안에서 Python 함수를 직접 호출한다. AI-001~005의 내부 HTTP 경로는 Django 통합으로 종료했다. Vue는 서비스 API-009·010·011을 호출한다.
 
-#### AI-001. AI 서버 및 모델 준비 상태 확인
-
-| 항목 | 내용 |
+| 기능 | 구현 |
 | --- | --- |
-| Method | GET |
-| Endpoint | `/internal/v1/finsiren/health` |
-| 설명 | AI 서버 및 모델 준비 상태 확인 |
-| Request | 없음 |
-| Response | JSON (아래 예시 참조) |
-| Status Code | 200 OK / 503 Service Unavailable |
-| 인증 필요 여부 | 내부 네트워크 접근 제한 |
+| 문자 분석과 후속 답변 | `ai/service.py`의 `chat_response`, `ai/chatbot.py` |
+| 규칙 기반 스미싱 분석 | `ai/chatbot.py`의 `analyze` |
+| GMS LLM 연결 | `ai/llm.py` |
+| STT·TTS | `ai/speech.py`의 `transcribe`, `synthesize` |
+| GMS·참고 데이터 준비 확인 | `python backend/manage.py check_ai` |
 
-**Response 예시**
-
-```json
-{
-  "status": "healthy",
-  "model_loaded": true,
-  "rules_available": true,
-  "datasets": {"KR-MOB-SMISHING-100-v1": 103, "meal-bbang/Korean_message": 12730}
-}
-```
-
----
-
-#### AI-002. 의도 분류, 금융 문자 해석, 스미싱 분석 및 답변 생성
-
-| 항목 | 내용 |
-| --- | --- |
-| Method | POST |
-| Endpoint | `/internal/v1/finsiren/chat` |
-| 설명 | 의도 분류, 금융 문자 해석, 스미싱 분석 및 답변 생성 |
-| Request | message, history (최근 최대 20 메시지), input_mode, request_type, previous_analysis, age_group, scam_type_codes, scam_type_names, representative_number |
-| Response | JSON (아래 예시 참조) |
-| Status Code | 200 OK |
-| 인증 필요 여부 | 필요 (내부 서비스 인증) |
-| Request Content-Type | application/json |
-
-**Request 예시**
-
-```json
-{
-  "message": "변동금리가 무엇인가요?",
-  "history": [],
-  "request_type": "QUESTION"
-}
-```
-
-**Response 예시**
-
-```json
-{
-  "intent": "finance_explanation",
-  "answer": "변동금리는 기준 금리 등에 따라 달라질 수 있는 이자율입니다.",
-  "analysis": null,
-  "sources": [],
-  "answer_source": "gms"
-}
-```
-
----
-
-#### AI-003. 스미싱 분류 모델 추론
-
-| 항목 | 내용 |
-| --- | --- |
-| Method | POST |
-| Endpoint | `/internal/v1/finsiren/predict/smishing` |
-| 설명 | 스미싱 분류 모델 추론 |
-| Request | text |
-| Response | JSON (아래 예시 참조) |
-| Status Code | 200 OK |
-| 인증 필요 여부 | 필요 (내부 서비스 인증) |
-| Request Content-Type | application/json |
-
-**Request 예시**
-
-```json
-{
-  "text": "고객님 계좌가 정지되었습니다. 본인인증을 진행해 주세요."
-}
-```
-
-**Response 예시**
-
-```json
-{
-  "prediction": "suspected_smishing",
-  "confidence": 0.95
-}
-```
-
----
-
-#### AI-004. 음성 인식 모델 추론
-
-| 항목 | 내용 |
-| --- | --- |
-| Method | POST |
-| Endpoint | `/internal/v1/finsiren/speech/stt` |
-| 설명 | 음성 인식 모델 추론 |
-| Request | audio: File (필수), language: String (선택, 기본 ko) |
-| Response | JSON (아래 예시 참조) |
-| Status Code | 200 OK |
-| 인증 필요 여부 | 필요 (내부 서비스 인증) |
-| Request Content-Type | multipart/form-data |
-
-**Response 예시**
-
-```json
-{
-  "text": "이 문자가 스미싱인지 알려주세요.",
-  "language": "ko"
-}
-```
-
----
-
-#### AI-005. 음성 합성 모델 추론
-
-| 항목 | 내용 |
-| --- | --- |
-| Method | POST |
-| Endpoint | `/internal/v1/finsiren/speech/tts` |
-| 설명 | 음성 합성 모델 추론 |
-| Request | text, language, speed |
-| Response | MP3 바이너리 (Content-Type: audio/mpeg) |
-| Status Code | 200 OK |
-| 인증 필요 여부 | 필요 (내부 서비스 인증) |
-| Request Content-Type | application/json |
-
-**Request 예시**
-
-```json
-{
-  "text": "스미싱이 의심되는 문자입니다.",
-  "language": "ko",
-  "speed": 1.0
-}
-```
-
----
+준비 확인 명령은 `status`, `model_loaded`, `rules_available`, `datasets`를 JSON으로 출력한다. GMS 또는 참고 데이터가 준비되지 않으면 명령이 종료 코드 1을 반환한다. GMS 장애 시 채팅은 기존 규칙 기반 대체 답변을 사용한다.
 
 ## 5. 챗봇 응답 필드 정의
 
@@ -850,13 +711,13 @@ API-009 응답과 API-007의 저장된 사용자 메시지 분석에 `recommenda
 
 ## 7. API 호출 흐름
 
-AI 요청은 Vue → Django REST Framework → 내부 FastAPI → GMS로 처리한다. Django는 인증과 대화 기록을 관리한다. FastAPI는 서버에 보관한 GMS 키로 `POST /responses`를 호출해 문자 분석과 답변 생성을 처리한다. STT·TTS는 별도 음성 모델을 호출한다. Safe Browsing 연동 위치도 FastAPI로 정한다.
+AI 요청은 Vue → Django REST Framework → AI 서비스 모듈 → GMS로 처리한다. Django는 인증, 대화 기록, AI 입력 검증과 GMS 호출을 관리한다. `ai/llm.py`는 GMS의 `POST /responses`로 분석과 답변 생성을 요청한다. STT·TTS는 `ai/speech.py`에서 GMS 음성 모델을 호출한다. Safe Browsing도 Django 프로세스에서 실행한다.
 
 ```mermaid
 flowchart TD
     U[사용자 / Vue.js] --> D[Django REST Framework]
     D --> DB[(Database)]
-    D --> F[FastAPI AI Server]
+    D --> F[AI 서비스 모듈]
     F --> M[스미싱 분류 / LLM / STT / TTS]
     F --> G[Safe Browsing API]
     D --> E[금융감독원 API]
@@ -873,7 +734,6 @@ flowchart TD
 | 403 | 접근 권한 없음 |
 | 404 | 리소스 없음 |
 | 413 | 음성 파일 크기 초과 |
-| 422 | FastAPI 입력 검증 실패 |
 | 429 | 호출 제한 초과 |
 | 500 | 서버 내부 오류 |
 | 502 | 연동 서버 오류 |
@@ -889,7 +749,7 @@ flowchart TD
 }
 ```
 
-공통 오류 형식은 Django 및 FastAPI의 별도 예외 처리로 구현한다. 로그아웃 시 Refresh Token을 무효화하고 클라이언트의 토큰을 삭제한다. 기존 Access Token은 만료 전까지 유효할 수 있으므로 만료 시간을 짧게 설정한다.
+공통 오류 형식은 Django REST Framework의 예외 처리로 구현한다. 로그아웃 시 Refresh Token을 무효화하고 클라이언트의 토큰을 삭제한다. 기존 Access Token은 만료 전까지 유효할 수 있으므로 만료 시간을 짧게 설정한다.
 
 ## 9. 비기능적 요구사항
 
@@ -898,15 +758,15 @@ flowchart TD
 | 동시 사용자 20명 | 동시 요청 부하 테스트 및 추론 요청 관리 |
 | 화면 전환 6초 이내 | 페이지 조회와 AI 추론 분리, 로딩 상태 표시 |
 | 개인정보 보호 | 민감정보 마스킹, 로그 최소화, 음성 파일 미보관 |
-| 접근 제어 | 사용자별 대화 소유권 검증, 내부 AI 서버 접근 제한 |
+| 접근 제어 | JWT 인증과 사용자별 대화 소유권 검증 |
 | 안정성 | Health Check, 타임아웃 및 외부 API 실패 처리 |
-| 문서 관리 | OpenAPI 및 FastAPI Swagger UI 활용 |
+| 문서 관리 | 서비스 API 명세와 Django API 테스트 관리 |
 
 ## 10. 구현 범위 및 확인 사항
 
-- 서비스 API 21개, 내부 AI API 5개, 외부 API 연동 후보 2개로 구성한다.
+- 서비스 API는 Django에서 제공하며 AI 기능은 같은 프로세스의 서비스 모듈에서 실행한다.
 - 원본 기획서의 로그인, 회원가입, 챗봇, FAQ, 금융사기 정보, 추가 금융정보 기능을 반영한다.
-- 1차 구현은 GMS 텍스트 모델·Whisper-1·GPT-4o mini TTS를 사용한다. 별도 스미싱 분류 모델 학습·평가와 AI-003 실추론 연결은 일정에 여유가 있을 때 진행한다.
+- 1차 구현은 GMS 텍스트 모델·Whisper-1·GPT-4o mini TTS를 사용한다. 별도 스미싱 분류 모델 학습·평가와 AI 서비스 모듈의 추론 함수 연결은 일정에 여유가 있을 때 진행한다.
 - 본 명세는 구현 전 설계 문서이며 API 호출 테스트 및 성능 검증은 수행하지 않았다.
 
 
@@ -935,7 +795,7 @@ flowchart TD
 
 API-009의 QUESTION 요청은 현재 질문, 최근 최대 20개 메시지, 이전 분석의 요약·위험도·요구 행동·판단 근거·행동 가이드를 GMS에 전달한다. AUTO 요청이 질문으로 분류된 경우에도 같은 답변 경로를 사용한다.
 
-Django는 등록된 FAQ와 사기 유형의 수법·예방·대응 안내를 현재 질문과 이전 분석 요약으로 검색한다. TF-IDF 기반 문자 n-gram 유사도가 기준을 넘는 자료를 최대 3개 선정하여 내부 AI-002의 선택 필드 `knowledge`로 전달한다. 기존 호출은 해당 필드를 생략할 수 있다. 관련 자료가 없으면 빈 배열을 전달한다.
+Django는 등록된 FAQ와 사기 유형의 수법·예방·대응 안내를 현재 질문과 이전 분석 요약으로 검색한다. TF-IDF 기반 문자 n-gram 유사도가 기준을 넘는 자료를 최대 3개 선정하여 `ai/service.py`의 `knowledge`로 전달한다. 관련 자료가 없으면 빈 배열을 전달한다.
 
 `knowledge` 항목은 `id`, `title`, `url`, `text`를 포함한다. GMS에는 자료 ID·제목·본문을 전달하고, GMS가 반환한 `source_ids`에서 실제 제공한 ID만 선택한다. 공개 응답 `sources`는 기존 형식인 `[{"title": "자료 제목", "url": "자료 주소"}]`를 유지한다. FAQ 주소는 해당 FAQ 상세 API이며 사기 유형 주소는 등록된 출처 URL을 우선 사용한다. 자료 검색 순위는 해당 사기 유형 판정을 의미하지 않는다.
 

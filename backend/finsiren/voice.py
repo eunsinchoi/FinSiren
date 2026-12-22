@@ -5,7 +5,7 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .client import call_ai
+from ai import speech
 from .errors import ServiceError
 
 
@@ -31,8 +31,8 @@ class STT(APIView):
         audio = data.validated_data["audio"]
         if audio.size > 25 * 1024**2:
             raise ServiceError(413, "AUDIO_TOO_LARGE", "음성 파일은 25MB까지 가능합니다.")
-        return Response(call_ai("speech/stt", data={"language": data.validated_data["language"]},
-                                files={"audio": (audio.name, audio, audio.content_type)}))
+        language = data.validated_data["language"]
+        return Response({"text": speech.transcribe(audio, language), "language": language})
 
 
 class AudioRenderer(JSONRenderer):
@@ -46,4 +46,4 @@ class TTS(APIView):
     def post(self, request):
         data = Reading(data=request.data)
         data.is_valid(raise_exception=True)
-        return HttpResponse(call_ai("speech/tts", json=data.validated_data), content_type="audio/mpeg")
+        return HttpResponse(speech.synthesize(**data.validated_data), content_type="audio/mpeg")

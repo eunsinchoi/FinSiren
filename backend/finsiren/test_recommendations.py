@@ -30,7 +30,7 @@ class RecommendationTests(APITestCase):
             ScamSample.objects.create(scam_type=item, sample_text=text)
 
     def post_message(self, message, risk_level):
-        with patch("finsiren.chat.call_ai", return_value={
+        with patch("finsiren.chat.chat_response", return_value={
             "intent": "smishing_analysis", "answer": "공식 경로에서 확인하세요.", "sources": [],
             "analysis": {"risk_level": risk_level, "risk_score": 55, "prediction": "unknown"},
         }):
