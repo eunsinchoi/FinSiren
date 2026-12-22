@@ -2,7 +2,9 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getErrorMessage } from '@/api'
+import { preparing, speak, stopSpeaking } from '@/api/speech'
 import { useChatStore } from '@/stores/chat'
+import { toSentences } from '@/utils/sentences'
 import AnalysisCard from './AnalysisCard.vue'
 import ChatBubble from './ChatBubble.vue'
 import PasteDialog from './PasteDialog.vue'
@@ -23,7 +25,7 @@ function switchMode(mode) {
 // 채팅 모드로 바꾸면 읽던 답변과 듣던 음성을 멈춤
 watch(isVoice, (voice) => {
   if (voice) return
-  window.speechSynthesis?.cancel()
+  stopSpeaking()
   recognition?.abort()
 })
 
@@ -40,6 +42,17 @@ const bubbles = computed(() =>
     return { ...message, analysis: judged ? analysis : null }
   }),
 )
+
+// 굵게 보여줄 내용: AI가 **로 감싼 부분, 하지 말라는 행동, 지급정지, 신고 전화번호
+const IMPORTANT =
+  /(\*\*.+?\*\*|(?:[가-힣]+[을를도] )?[가-힣]+지 (?:마세요|마시고|말고|않는 것이 안전[가-힣]*)|지급\s?정지|\b(?:112|118|1332|1394)\b번?)/
+
+// 괄호로 묶은 정규식으로 나누면 홀수 번째가 강조할 부분
+function toParts(line) {
+  return line
+    .split(IMPORTANT)
+    .map((part, index) => ({ text: part.replaceAll('**', ''), bold: index % 2 === 1 }))
+}
 
 const text = ref('')
 const pasted = ref('') // '문자 넣기' 창에 붙여넣은 문자
@@ -76,19 +89,10 @@ onUnmounted(() => {
   // 새 대화가 자기 주소로 옮겨갈 때는 읽던 답변을 끊지 않음
   const { name, params } = router.currentRoute.value
   if (name !== 'chat' || Number(params.id) !== chat.currentId) {
-    window.speechSynthesis?.cancel()
+    stopSpeaking()
   }
   recognition?.abort()
 })
-
-// 대화 모드: 핀이의 답변을 소리 내어 읽음
-function speak(content) {
-  if (!window.speechSynthesis || !content) return
-  window.speechSynthesis.cancel()
-  const utterance = new SpeechSynthesisUtterance(content)
-  utterance.lang = 'ko-KR'
-  window.speechSynthesis.speak(utterance)
-}
 
 // 대화 모드: 말하기 버튼만으로 질문. 말을 마치면 바로 보냄
 // (음성 인식을 지원하지 않는 브라우저에서는 글자 입력칸을 대신 보여줌)
@@ -116,6 +120,7 @@ function toggleListen() {
     return
   }
   if (sending.value || loading.value) return
+  stopSpeaking() // 읽던 답변을 멈춰 핀이의 목소리가 마이크에 섞이지 않게 함
   error.value = ''
   text.value = ''
   recognition = new SpeechRecognition()
@@ -243,16 +248,24 @@ watch(
         v-pop="chat.arrivedAt[message.id]"
         :mine="message.role === 'user'"
         :card="Boolean(message.analysis)"
-        ><AnalysisCard v-if="message.analysis" :analysis="message.analysis" /><template v-else>{{
-          message.content
-        }}</template
+        ><AnalysisCard v-if="message.analysis" :analysis="message.analysis" /><template
+          v-else-if="message.role === 'assistant'"
+          ><span v-for="(line, index) in toSentences(message.content)" :key="index" class="line"
+            ><component
+              :is="part.bold ? 'strong' : 'span'"
+              v-for="(part, partIndex) in toParts(line)"
+              :key="partIndex"
+              >{{ part.text }}</component
+            ></span
+          ></template
+        ><template v-else>{{ message.content }}</template
         ><button
           v-if="isVoice && message.role === 'assistant'"
           type="button"
           class="replay"
           @click="speak(message.content)"
         >
-          🔊 다시 듣기
+          {{ preparing === message.content ? '음성 준비 중…' : '🔊 다시 듣기' }}
         </button></ChatBubble
       >
       <ChatBubble v-if="sending" v-pop="Date.now()"
@@ -396,6 +409,12 @@ watch(
 .mode-toggle button.active {
   background: var(--bubble-mine);
   color: white;
+}
+.line {
+  display: block;
+}
+.line + .line {
+  margin-top: 0.5rem;
 }
 .replay {
   display: block;
