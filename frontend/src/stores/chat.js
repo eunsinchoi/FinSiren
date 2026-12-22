@@ -30,6 +30,9 @@ export const useChatStore = defineStore('chat', () => {
   const currentId = ref(null) // 지금 열려 있는 대화 (새 대화는 null)
   const messages = ref([]) // 지금 열려 있는 대화의 말풍선 [{ id, role, content, analysis }]
 
+  // 방금 주고받은 메시지의 시각 { id: 시각 }. 지난 대화와 구분해 새 말풍선에만 애니메이션을 줌
+  const arrivedAt = ref({})
+
   // 화면이 다른 대화로 바뀔 때마다 1씩 증가. 새 대화끼리는 id가 없어 이 번호로 구분
   let viewId = 0
 
@@ -63,6 +66,7 @@ export const useChatStore = defineStore('chat', () => {
     const startedAt = currentId.value
     const startedView = viewId
     const pendingId = `pending-${Date.now()}`
+    arrivedAt.value[pendingId] = Date.now()
     messages.value.push({ id: pendingId, role: 'user', content: text })
 
     let id = startedAt
@@ -76,6 +80,7 @@ export const useChatStore = defineStore('chat', () => {
       // 답변을 기다리는 사이 다른 대화로 옮겼으면 화면에 넣지 않음 (서버에는 저장됨)
       if (viewId === startedView || currentId.value === id) {
         currentId.value = id
+        arrivedAt.value[data.assistant_message_id] = Date.now()
         messages.value.push({
           id: data.assistant_message_id,
           role: 'assistant',
@@ -116,5 +121,15 @@ export const useChatStore = defineStore('chat', () => {
     },
   )
 
-  return { conversations, currentId, messages, fetchConversations, startNew, open, send, remove }
+  return {
+    conversations,
+    currentId,
+    messages,
+    arrivedAt,
+    fetchConversations,
+    startNew,
+    open,
+    send,
+    remove,
+  }
 })

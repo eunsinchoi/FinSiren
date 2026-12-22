@@ -38,7 +38,7 @@ h2 {
   font-size: 0.875rem;
 }
 
-/* 좁은 화면에서는 숨기고 상단 메뉴의 '내 대화 기록'을 사용 */
+/* 좁은 화면에서는 숨기고 상단의 ≡ 버튼(HistoryDrawer)을 사용 */
 @media (max-width: 960px) {
   .sidebar {
     display: none;

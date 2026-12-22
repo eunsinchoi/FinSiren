@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import api, { getErrorMessage } from '@/api'
+import ScrollRow from '@/components/common/ScrollRow.vue'
 
 // 보낸 사람별 탭. key는 사기 유형 데이터의 category 값
 const TABS = [
@@ -69,19 +70,21 @@ onMounted(async () => {
 
   <template v-else>
     <h2 id="sender">누가 보냈나요?</h2>
-    <nav class="tabs" aria-labelledby="sender">
-      <RouterLink
-        v-for="tab in TABS"
-        :key="tab.label"
-        :to="{ query: { from: tab.key } }"
-        replace
-        class="tab"
-        :class="{ selected: route.query.from === tab.key }"
-        :aria-current="route.query.from === tab.key ? 'true' : undefined"
-      >
-        {{ tab.label }}
-      </RouterLink>
-    </nav>
+    <ScrollRow>
+      <nav class="tabs" aria-labelledby="sender">
+        <RouterLink
+          v-for="tab in TABS"
+          :key="tab.label"
+          :to="{ query: { from: tab.key } }"
+          replace
+          class="tab"
+          :class="{ selected: route.query.from === tab.key }"
+          :aria-current="route.query.from === tab.key ? 'true' : undefined"
+        >
+          {{ tab.label }}
+        </RouterLink>
+      </nav>
+    </ScrollRow>
 
     <p v-if="visibleScams.length === 0">여기에 해당하는 사기 유형이 없어요.</p>
     <div class="list">
@@ -107,27 +110,6 @@ onMounted(async () => {
 h2 {
   margin: 2rem 0 0.75rem;
   font-size: 1.125rem;
-}
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.tab {
-  padding: 0.5rem 1.125rem;
-  border: 1px solid var(--color-muted);
-  border-radius: 999px;
-  background: var(--color-surface);
-}
-.tab:hover {
-  border-color: var(--color-primary);
-  background: var(--color-soft);
-}
-.tab.selected {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: white;
-  font-weight: 700;
 }
 .list {
   display: grid;
