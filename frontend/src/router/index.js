@@ -40,6 +40,12 @@ const routes = [
     meta: { requiresAuth: true },
   },
   {
+    path: '/community/:id/edit',
+    name: 'post-edit',
+    component: () => import('@/views/PostFormView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
     path: '/community/:id',
     name: 'post-detail',
     component: () => import('@/views/PostDetailView.vue'),

@@ -42,7 +42,9 @@ async function handleLogout() {
         <RouterLink
           v-if="auth.isLoggedIn"
           :to="{ name: 'post-list' }"
-          :class="{ 'router-link-active': ['post-detail', 'post-form'].includes(route.name) }"
+          :class="{
+            'router-link-active': ['post-detail', 'post-form', 'post-edit'].includes(route.name),
+          }"
         >
           커뮤니티
         </RouterLink>
