@@ -177,6 +177,32 @@ class ChatPipelineTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(analyze.call_args.args[0], message)
 
+    @patch("ai.llm.complete", return_value={
+        "answer": "앱도 설치하셨나요?", "intent": "fraud_response",
+        "source_ids": ["faq-1", "invented-id", "faq-1"],
+    })
+    def test_followup_uses_guidance_and_filters_unprovided_sources(self, complete):
+        response = self.client.post(self.prefix + "/chat", json={
+            "message": "링크를 눌렀어요", "request_type": "QUESTION", "history": [
+                {"role": "user", "content": "아직 송금은 안 했어요"},
+            ],
+            "knowledge": [{
+                "id": "faq-1", "title": "링크 클릭 후 대응",
+                "url": "/api/v1/finsiren/faq/1/",
+                "text": "추가로 앱을 설치하거나 정보를 입력했는지 확인하세요.",
+            }],
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.json()["analysis"])
+        self.assertEqual(response.json()["sources"], [
+            {"title": "링크 클릭 후 대응", "url": "/api/v1/finsiren/faq/1/"},
+        ])
+        prompt, context = complete.call_args.args
+        self.assertIn("가정·질문·부정", prompt)
+        self.assertIn("첫 문장", prompt)
+        self.assertEqual(context["history"][0]["content"], "아직 송금은 안 했어요")
+        self.assertEqual(context["knowledge"][0]["id"], "faq-1")
+
     @patch.dict(os.environ, {"SAFE_BROWSING_API_KEY": "google-test-key"})
     @patch("ai.url_safety.requests.post")
     @patch("ai.llm.complete")

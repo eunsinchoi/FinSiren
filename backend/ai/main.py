@@ -59,6 +59,7 @@ class Chat(BaseModel):
     scam_type_codes: list[str] = Field(default_factory=list, max_length=200)
     scam_type_names: dict[str, str] = Field(default_factory=dict, max_length=200)
     representative_number: bool = False
+    knowledge: list[chatbot.Knowledge] = Field(default_factory=list, max_length=3)
 
 
 @app.get(prefix + "/health")
@@ -84,8 +85,10 @@ def predict(payload: Text):
 def chat(payload: Chat):
     return chatbot.respond(
         payload.message, payload.history, payload.previous_analysis, payload.request_type, payload.age_group,
+        input_mode=payload.input_mode,
         scam_types={code: payload.scam_type_names.get(code, '') for code in payload.scam_type_codes},
         representative_number=payload.representative_number,
+        knowledge=payload.knowledge,
     )
 
 
