@@ -19,7 +19,7 @@ class Recording(SpeechInput):
 
 class Reading(SpeechInput):
     text = serializers.CharField()
-    speed = serializers.FloatField(default=1.0, min_value=0.25, max_value=4.0)
+    speed = serializers.FloatField(default=1.15, min_value=0.25, max_value=4.0)
 
 
 class STT(APIView):
