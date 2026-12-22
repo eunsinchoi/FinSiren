@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .analysis import analysis_response, save_analysis
+from .knowledge import retrieve_knowledge
 from .client import call_ai
 from .masking import mask_personal_information, mentions_representative_number
 from .models import Analysis, AnalysisRecommendation, Fraud, Message, Session
@@ -111,6 +112,8 @@ class Messages(APIView):
             "risk_level": previous.risk_level,
             "risk_score": previous.risk_score,
             "action_guide": previous.action_guide[:6],
+            "requested_action": previous.requested_action,
+            "risk_factors": previous.red_flags[:8],
         } if previous else None
         scam_types = dict(Fraud.objects.order_by("code").values_list("code", "title")[:200])
         reply = call_ai("chat", json={
@@ -122,6 +125,8 @@ class Messages(APIView):
             "request_type": data.validated_data["request_type"],
             "input_mode": data.validated_data["input_mode"],
             "previous_analysis": context,
+            "knowledge": retrieve_knowledge(message, context["summary"] if context else ())
+                if data.validated_data["request_type"] != "ANALYZE" else [],
             "age_group": request.user.age_group,
             "scam_type_codes": list(scam_types),
             "scam_type_names": scam_types,
