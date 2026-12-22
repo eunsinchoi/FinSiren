@@ -18,7 +18,7 @@ const options = [
       <input v-model="model" type="radio" name="age-group" :value="option.value" />
       {{ option.label }}
     </label>
-    <p>※ 60대 이상을 고르면 큰 화면 모드가 자동으로 켜져요</p>
+    <p>※ 60대 이상을 고르면 큰 글씨 모드가 자동으로 켜져요</p>
   </fieldset>
 </template>
 

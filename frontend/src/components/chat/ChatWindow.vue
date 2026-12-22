@@ -1,12 +1,29 @@
 <script setup>
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getErrorMessage } from '@/api'
 import { useChatStore } from '@/stores/chat'
 import ChatBubble from './ChatBubble.vue'
 
-// id가 없으면 새 대화
-const props = defineProps({ id: { type: Number, default: null } })
+// id가 없으면 새 대화. voice(대화 모드)는 답변을 소리로 읽어주고, text(채팅 모드)는 글자로만
+const props = defineProps({
+  id: { type: Number, default: null },
+  mode: { type: String, default: 'text' },
+})
+const isVoice = computed(() => props.mode === 'voice')
+const voiceOnly = computed(() => isVoice.value && canListen)
+
+// 대화 중에도 모드를 바꿀 수 있음. 주소의 mode만 바꾸므로 대화 내용은 그대로
+function switchMode(mode) {
+  if (mode === props.mode) return
+  router.replace({ query: { ...router.currentRoute.value.query, mode } })
+}
+// 채팅 모드로 바꾸면 읽던 답변과 듣던 음성을 멈춤
+watch(isVoice, (voice) => {
+  if (voice) return
+  window.speechSynthesis?.cancel()
+  recognition?.abort()
+})
 
 const chat = useChatStore()
 const router = useRouter()
@@ -34,7 +51,57 @@ onMounted(async () => {
 })
 onUnmounted(() => {
   mounted = false
+  // 새 대화가 자기 주소로 옮겨갈 때는 읽던 답변을 끊지 않음
+  if (Number(router.currentRoute.value.params.id) !== chat.currentId) {
+    window.speechSynthesis?.cancel()
+  }
+  recognition?.abort()
 })
+
+// 대화 모드: 핀이의 답변을 소리 내어 읽음
+function speak(content) {
+  if (!window.speechSynthesis || !content) return
+  window.speechSynthesis.cancel()
+  const utterance = new SpeechSynthesisUtterance(content)
+  utterance.lang = 'ko-KR'
+  window.speechSynthesis.speak(utterance)
+}
+
+// 대화 모드: 말하기 버튼만으로 질문. 말을 마치면 바로 보냄
+// (음성 인식을 지원하지 않는 브라우저에서는 글자 입력칸을 대신 보여줌)
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+const canListen = Boolean(SpeechRecognition)
+const listening = ref(false)
+let recognition = null
+
+function toggleListen() {
+  if (listening.value) {
+    recognition?.stop()
+    return
+  }
+  if (sending.value || loading.value) return
+  error.value = ''
+  text.value = ''
+  recognition = new SpeechRecognition()
+  recognition.lang = 'ko-KR'
+  recognition.onresult = (event) => {
+    text.value = Array.from(event.results, (result) => result[0].transcript).join(' ')
+  }
+  recognition.onerror = (event) => {
+    error.value =
+      event.error === 'not-allowed'
+        ? '마이크 사용을 허용해 주세요.'
+        : '말씀을 알아듣지 못했어요. 버튼을 다시 눌러 말해 주세요.'
+  }
+  recognition.onend = () => {
+    listening.value = false
+    // 모드를 바꾸거나 화면을 떠나 멈춘 경우에는 보내지 않음
+    if (mounted && isVoice.value) handleSend()
+    else text.value = ''
+  }
+  listening.value = true
+  recognition.start()
+}
 
 async function handleSend() {
   const message = text.value.trim()
@@ -44,8 +111,12 @@ async function handleSend() {
   sending.value = true
   try {
     const id = await chat.send(message)
-    // 새 대화의 첫 답변을 받으면 그 대화의 주소로 이동
-    if (mounted && !props.id) router.replace({ name: 'chat', params: { id } })
+    if (mounted && isVoice.value)
+      speak(chat.messages.findLast((m) => m.role === 'assistant')?.content)
+    // 새 대화의 첫 답변을 받으면 그 대화의 주소로 이동 (모드는 그대로 유지)
+    if (mounted && !props.id) {
+      router.replace({ name: 'chat', params: { id }, query: { mode: props.mode } })
+    }
   } catch (err) {
     error.value = getErrorMessage(err)
     text.value = message
@@ -72,25 +143,72 @@ watch(
 </script>
 
 <template>
-  <section class="chat">
+  <section class="chat" :class="mode">
+    <header class="mode-bar">
+      <span class="mode-name">{{
+        isVoice ? '핀이가 소리 내어 답해요' : '핀이가 글자로만 답해요'
+      }}</span>
+      <div class="mode-toggle" role="group" aria-label="모드 선택">
+        <button
+          type="button"
+          :class="{ active: isVoice }"
+          :aria-pressed="isVoice"
+          @click="switchMode('voice')"
+        >
+          대화 모드
+        </button>
+        <button
+          type="button"
+          :class="{ active: !isVoice }"
+          :aria-pressed="!isVoice"
+          @click="switchMode('text')"
+        >
+          채팅 모드
+        </button>
+      </div>
+    </header>
+
     <div class="messages" role="log">
       <ChatBubble
         >안녕하세요! 금융 문자 지킴이 핀이예요. 받은 문자를 아래 칸에 붙여넣어 주세요.</ChatBubble
       >
       <p v-if="loading" class="notice">대화를 불러오는 중...</p>
-      <ChatBubble
-        v-for="message in chat.messages"
-        :key="message.id"
-        :mine="message.role === 'user'"
-        >{{ message.content }}</ChatBubble
+      <ChatBubble v-for="message in chat.messages" :key="message.id" :mine="message.role === 'user'"
+        >{{ message.content
+        }}<button
+          v-if="isVoice && message.role === 'assistant'"
+          type="button"
+          class="replay"
+          @click="speak(message.content)"
+        >
+          🔊 다시 듣기
+        </button></ChatBubble
       >
       <ChatBubble v-if="sending">핀이가 확인하고 있어요. 잠시만 기다려 주세요...</ChatBubble>
     </div>
 
     <form class="composer" @submit.prevent="handleSend">
       <p v-if="error" class="error-text" role="alert">{{ error }}</p>
-      <p class="warning">⚠ 비밀번호 · OTP · 인증번호는 입력하지 마세요</p>
-      <div class="input-row">
+      <p class="warning">
+        ⚠ 비밀번호 · OTP · 인증번호는 {{ voiceOnly ? '말하지' : '입력하지' }} 마세요
+      </p>
+
+      <!-- 대화 모드: 말하기 버튼 하나 -->
+      <div v-if="voiceOnly" class="voice-row">
+        <button
+          type="button"
+          class="mic"
+          :class="{ listening }"
+          :aria-pressed="listening"
+          :disabled="sending || loading"
+          @click="toggleListen"
+        >
+          {{ listening ? '듣는 중… (누르면 끝)' : sending ? '핀이가 확인 중…' : '🎤 말하기' }}
+        </button>
+        <p v-if="listening && text" class="heard">"{{ text }}"</p>
+      </div>
+
+      <div v-else class="input-row">
         <textarea
           v-model="text"
           class="input"
@@ -101,6 +219,9 @@ watch(
         />
         <button class="btn btn-primary" :disabled="sending || loading || !text.trim()">전송</button>
       </div>
+      <small v-if="isVoice && !canListen" class="notice">
+        이 브라우저는 음성 인식을 지원하지 않아 글자로 질문해 주세요. 답변은 소리로 읽어드려요.<br />
+      </small>
       <small class="notice">전화번호 · 계좌번호 같은 개인정보는 자동으로 가려져요</small>
     </form>
     <div ref="bottom" />
@@ -109,11 +230,132 @@ watch(
 
 <style scoped>
 .chat {
+  /* 채팅 모드는 파란색 */
+  --chat-bg: #f0f5ff;
+  --bubble-bg: #dbe7ff;
+  --bubble-mine: var(--color-primary);
+  --mode-bg: #dbe7ff;
+  --mode-text: var(--color-primary);
+
   display: flex;
   flex-direction: column;
   max-width: 880px;
   min-height: calc(100vh - 8rem);
   margin: 0 auto;
+  padding: 1rem 1.25rem 0;
+  border-radius: 20px;
+  background: var(--chat-bg);
+  transition: background 0.2s;
+}
+/* 대화 모드는 모드 선택 화면과 같은 민트색 */
+.chat.voice {
+  --chat-bg: #f0faf6;
+  --bubble-bg: #d5f1e6;
+  --bubble-mine: #13a37c;
+  --mode-bg: #d5f1e6;
+  --mode-text: #0f8a68;
+}
+.mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius);
+  background: var(--mode-bg);
+}
+.mode-name {
+  color: var(--mode-text);
+  font-weight: 700;
+}
+/* 두 모드 중 하나를 고르는 토글 */
+.mode-toggle {
+  display: flex;
+  padding: 0.2rem;
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+.mode-toggle button {
+  padding: 0.3rem 0.9rem;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.mode-toggle button:hover {
+  color: var(--mode-text);
+}
+.mode-toggle button.active {
+  background: var(--bubble-mine);
+  color: white;
+}
+.replay {
+  display: block;
+  white-space: normal;
+  margin-top: 0.5rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid #13a37c;
+  border-radius: 999px;
+  background: white;
+  color: #0f8a68;
+  font-size: 0.8rem;
+}
+.voice-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.mic {
+  min-width: 14rem;
+  padding: 1rem 2rem;
+  border: 2px solid #13a37c;
+  border-radius: 999px;
+  background: white;
+  color: #0f8a68;
+  font-size: 1.25rem;
+  font-weight: 700;
+  transition:
+    background 0.15s,
+    box-shadow 0.15s;
+}
+.mic:hover:not(:disabled) {
+  box-shadow: 0 8px 20px rgb(19 163 124 / 25%);
+}
+.mic.listening {
+  background: #13a37c;
+  color: white;
+  animation: pulse 1.2s ease-out infinite;
+}
+.mic:disabled {
+  opacity: 0.6;
+}
+.heard {
+  color: var(--color-muted);
+  text-align: center;
+}
+@keyframes pulse {
+  from {
+    box-shadow: 0 0 0 0 rgb(19 163 124 / 45%);
+  }
+  to {
+    box-shadow: 0 0 0 14px rgb(19 163 124 / 0%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mic.listening {
+    animation: none;
+  }
+}
+.voice .btn-primary {
+  border-color: #13a37c;
+  background: #13a37c;
 }
 .messages {
   display: flex;
@@ -127,7 +369,7 @@ watch(
   position: sticky;
   bottom: 0;
   padding: 0.75rem 0;
-  background: var(--color-bg);
+  background: var(--chat-bg);
 }
 .composer p {
   margin: 0 0 0.5rem;

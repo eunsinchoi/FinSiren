@@ -46,8 +46,13 @@ async function handleSignup() {
   }
   loading.value = true
   try {
-    await api.post('accounts/signup/', form)
-    if (ageGroup.value === '60') auth.easyMode = true
+    const { data } = await api.post('accounts/signup/', {
+      ...form,
+      age_group: ageGroup.value || null,
+    })
+    // 60대 이상이면 서버가 큰 글씨 모드를 켜서 돌려줌
+    if (data.easy_mode) auth.easyMode = true
+
     router.push({ name: 'login', query: { joined: '1' } })
   } catch (err) {
     const code = err.response?.data?.error?.code

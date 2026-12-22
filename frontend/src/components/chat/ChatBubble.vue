@@ -28,13 +28,13 @@ defineProps({ mine: { type: Boolean, default: false } })
   max-width: 80%;
   padding: 0.75rem 1rem;
   border-radius: 4px 18px 18px;
-  background: #dbe7ff;
+  background: var(--bubble-bg, #dbe7ff);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .mine .bubble {
   border-radius: 18px 4px 18px 18px;
-  background: var(--color-primary);
+  background: var(--bubble-mine, var(--color-primary));
   color: white;
 }
 </style>
