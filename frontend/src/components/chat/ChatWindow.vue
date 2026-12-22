@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getErrorMessage } from '@/api'
 import { useChatStore } from '@/stores/chat'
+import AnalysisCard from './AnalysisCard.vue'
 import ChatBubble from './ChatBubble.vue'
 
 // id가 없으면 새 대화. voice(대화 모드)는 답변을 소리로 읽어주고, text(채팅 모드)는 글자로만
@@ -27,6 +28,17 @@ watch(isVoice, (voice) => {
 
 const chat = useChatStore()
 const router = useRouter()
+
+// 서버는 지난 대화의 분석 결과를 사용자 메시지에 붙여 주므로, 바로 뒤의 핀이 답변으로 옮김
+// 문자가 아니어서 판단할 수 없었던 경우(unknown)는 카드 대신 일반 말풍선으로 보여줌
+const bubbles = computed(() =>
+  chat.messages.map((message, index) => {
+    if (message.role !== 'assistant') return { ...message, analysis: null }
+    const analysis = message.analysis ?? chat.messages[index - 1]?.analysis
+    const judged = ['high', 'medium', 'low'].includes(analysis?.risk_level)
+    return { ...message, analysis: judged ? analysis : null }
+  }),
+)
 
 const text = ref('')
 const error = ref('')
@@ -59,7 +71,8 @@ onUnmounted(() => {
   mounted = false
   clearTimeout(greetTimer)
   // 새 대화가 자기 주소로 옮겨갈 때는 읽던 답변을 끊지 않음
-  if (Number(router.currentRoute.value.params.id) !== chat.currentId) {
+  const { name, params } = router.currentRoute.value
+  if (name !== 'chat' || Number(params.id) !== chat.currentId) {
     window.speechSynthesis?.cancel()
   }
   recognition?.abort()
@@ -81,6 +94,19 @@ const canListen = Boolean(SpeechRecognition)
 const listening = ref(false)
 let recognition = null
 
+// 음성 인식 오류별 안내. 여기 없는 오류는 원인을 찾을 수 있게 코드를 함께 보여줌
+const LISTEN_ERRORS = {
+  'no-speech': '말씀을 알아듣지 못했어요. 버튼을 다시 눌러 말해 주세요.',
+  'not-allowed': '마이크 사용을 허용해 주세요.',
+  'audio-capture': '마이크를 찾을 수 없어요. 마이크가 연결되어 있는지 확인해 주세요.',
+  network: '음성 인식 서비스에 연결할 수 없어요. 인터넷 연결을 확인하거나 크롬에서 열어 주세요.',
+  'service-not-allowed': '이 브라우저에서는 음성 인식을 쓸 수 없어요. 크롬에서 열어 주세요.',
+}
+
+// 말이 이만큼 멈추면 브라우저가 끝을 판단할 때까지 기다리지 않고 바로 보냄
+const SILENCE_TIME = 1200
+let silenceTimer = null
+
 function toggleListen() {
   if (listening.value) {
     recognition?.stop()
@@ -91,16 +117,19 @@ function toggleListen() {
   text.value = ''
   recognition = new SpeechRecognition()
   recognition.lang = 'ko-KR'
+  recognition.interimResults = true // 말하는 동안에도 인식한 글자를 바로 보여줌
   recognition.onresult = (event) => {
+    clearTimeout(silenceTimer)
+    silenceTimer = setTimeout(() => recognition.stop(), SILENCE_TIME)
     text.value = Array.from(event.results, (result) => result[0].transcript).join(' ')
   }
   recognition.onerror = (event) => {
+    if (event.error === 'aborted') return // 모드를 바꾸거나 화면을 떠나 직접 멈춘 경우
     error.value =
-      event.error === 'not-allowed'
-        ? '마이크 사용을 허용해 주세요.'
-        : '말씀을 알아듣지 못했어요. 버튼을 다시 눌러 말해 주세요.'
+      LISTEN_ERRORS[event.error] ?? `음성 인식을 시작하지 못했어요. (오류: ${event.error})`
   }
   recognition.onend = () => {
+    clearTimeout(silenceTimer)
     listening.value = false
     // 모드를 바꾸거나 화면을 떠나 멈춘 경우에는 보내지 않음
     if (mounted && isVoice.value) handleSend()
@@ -200,12 +229,15 @@ watch(
       >
       <p v-if="loading" class="notice">대화를 불러오는 중...</p>
       <ChatBubble
-        v-for="message in chat.messages"
+        v-for="message in bubbles"
         :key="message.id"
         v-pop="chat.arrivedAt[message.id]"
         :mine="message.role === 'user'"
-        >{{ message.content
-        }}<button
+        :card="Boolean(message.analysis)"
+        ><AnalysisCard v-if="message.analysis" :analysis="message.analysis" /><template v-else>{{
+          message.content
+        }}</template
+        ><button
           v-if="isVoice && message.role === 'assistant'"
           type="button"
           class="replay"
