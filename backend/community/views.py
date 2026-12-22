@@ -78,7 +78,9 @@ class CommentList(generics.ListCreateAPIView):
         serializer.save(post=post, user=self.request.user)
 
 
-class CommentDetail(generics.DestroyAPIView):
+class CommentDetail(generics.UpdateAPIView, generics.DestroyAPIView):
+    serializer_class = CommentSerializer
+    http_method_names = ["patch", "delete", "options"]
     permission_classes = [IsAuthenticated, IsAuthorOrReadOnly]
 
     def get_queryset(self):
