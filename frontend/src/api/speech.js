@@ -6,7 +6,8 @@ import { toSentences } from '@/utils/sentences'
 // 긴 글은 음성을 만들다 시간이 초과되므로 짧게 나눠 받아 이어서 재생
 // (새 대화의 첫 답변 뒤 화면을 다시 그려도 끊기지 않게 컴포넌트 밖에서 재생)
 const TTS_TIMEOUT = 10000 // 한 번에 보통 2초 안팎
-const MAX_LENGTH = 45 // 60자가 넘으면 GMS가 응답하지 않는 경우가 많음
+const MAX_LENGTH = 45 // 50자를 넘으면 GMS가 응답하지 않는 경우가 있어 여유를 둠
+const MIN_LENGTH = 12 // 나눈 조각이 이보다 짧아지지 않게 함
 const MAX_CACHED = 30
 
 export const preparing = ref('') // 첫 음성을 받아오는 중인 답변
@@ -23,19 +24,38 @@ export function stopSpeaking() {
   window.speechSynthesis?.cancel()
 }
 
-// 문장마다 나누고, 긴 문장은 쉼표나 띄어쓰기에서 한 번 더 나눔
+// 숫자가 작을수록 끊어 읽기 자연스러운 곳. word는 끊는 자리 바로 앞 낱말
+const CLAUSE_END =
+  /(?:(?<![신광사경보최참])고|며|(?<!화)면|면서|[아어해여]서|니까|[으하되]니|지만|는데|거나|므로|도록|다가)$/
+const PHRASE_END = /(?:에서|에게|으로|부터|까지|때|후|전|등|등을)$/
+function breakCost(word) {
+  if (/[,;:]$/.test(word)) return 0
+  if (CLAUSE_END.test(word)) return 0.15
+  if (PHRASE_END.test(word)) return 0.4
+  return 1 // '주의가 / 필요합니다'처럼 이어 읽어야 하는 곳일 수 있어 되도록 피함
+}
+
+// 긴 문장을 절이나 구절 경계에서 둘로 나누고, 그래도 길면 되풀이
+// 가운데에 가까운 경계를 골라 끝에 짧은 조각이 남지 않게 함
+function splitLong(text) {
+  if (text.length <= MAX_LENGTH) return [text]
+  let best = null
+  for (const { index } of text.matchAll(/ /g)) {
+    const rest = text.length - index - 1
+    if (index < MIN_LENGTH || rest < MIN_LENGTH) continue
+    const word = text.slice(text.lastIndexOf(' ', index - 1) + 1, index)
+    const cost = breakCost(word) + Math.abs(index - rest) / text.length
+    if (!best || cost < best.cost) best = { index, cost }
+  }
+  if (!best) return [text]
+  return [...splitLong(text.slice(0, best.index)), ...splitLong(text.slice(best.index + 1))]
+}
+
+// 문장 단위로 읽고, 너무 긴 문장만 더 나눔
 function toChunks(content) {
-  return toSentences(content.replaceAll('**', '')).flatMap((sentence) => {
-    const chunks = ['']
-    for (const word of sentence.trim().split(/\s+/)) {
-      const last = chunks.at(-1)
-      const full = last.length + word.length + 1 > MAX_LENGTH
-      const pause = last.endsWith(',') && last.length >= MAX_LENGTH / 2
-      if (last && (full || pause)) chunks.push(word)
-      else chunks[chunks.length - 1] = last ? `${last} ${word}` : word
-    }
-    return chunks
-  })
+  return toSentences(content.replaceAll('**', '')).flatMap((sentence) =>
+    splitLong(sentence.trim().replace(/\s+/g, ' ')),
+  )
 }
 
 async function fetchVoice(text, signal) {
