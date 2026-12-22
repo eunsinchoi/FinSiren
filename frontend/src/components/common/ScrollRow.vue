@@ -24,7 +24,9 @@ function move(direction) {
 
 // 현재 메뉴가 가려져 있으면 보이도록 가운데로 옮김
 function showCurrent() {
-  const el = scroller.value.querySelector('.selected, .router-link-active')
+  // 탭은 주소의 ?뒤만 달라 모두 router-link-active가 붙으므로 .selected를 먼저 찾음
+  const el =
+    scroller.value.querySelector('.selected') ?? scroller.value.querySelector('.router-link-active')
   if (el)
     scroller.value.scrollLeft = el.offsetLeft - (scroller.value.clientWidth - el.offsetWidth) / 2
 }

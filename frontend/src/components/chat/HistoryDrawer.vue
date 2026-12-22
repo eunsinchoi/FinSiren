@@ -1,10 +1,8 @@
 <script setup>
-import { nextTick, ref, useTemplateRef, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { nextTick, ref, useTemplateRef } from 'vue'
 import ChatHistoryList from './ChatHistoryList.vue'
 
 // 좁은 화면에서 사이드바(ChatSidebar) 대신 ≡ 버튼으로 여는 대화 기록 창
-const route = useRoute()
 const dialog = useTemplateRef('dialog')
 const isOpen = ref(false) // 열 때마다 목록을 새로 받아오도록 v-if에 사용
 
@@ -19,11 +17,10 @@ function close() {
 }
 
 // 창 바깥(어두운 부분)을 누르거나 대화를 고르면 닫음
+// (첫 답변이 오면 주소가 저절로 바뀌므로 주소 변경으로는 닫지 않음)
 function handleClick(event) {
   if (event.target === dialog.value || event.target.closest('a')) close()
 }
-
-watch(() => route.fullPath, close)
 </script>
 
 <template>
