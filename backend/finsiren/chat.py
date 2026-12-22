@@ -1,5 +1,6 @@
 from django.utils.timezone import localtime
 from django.db import transaction
+from django.db.models import OuterRef, Prefetch, Subquery
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
@@ -8,8 +9,9 @@ from rest_framework.views import APIView
 
 from .analysis import analysis_response, save_analysis
 from .client import call_ai
-from .masking import mask_personal_information
-from .models import Message, Session
+from .masking import mask_personal_information, mentions_representative_number
+from .models import Analysis, AnalysisRecommendation, Fraud, Message, Session
+from .recommendations import ordered_recommendations, recommendation_payload
 
 
 class ReplyModeInput(serializers.Serializer):
@@ -22,15 +24,21 @@ class SessionInput(ReplyModeInput):
 
 
 class MessageInput(serializers.Serializer):
-    message = serializers.CharField()
+    message = serializers.CharField(max_length=4000)
+    request_type = serializers.ChoiceField(choices=['AUTO', 'ANALYZE', 'QUESTION'], default='AUTO')
     input_mode = serializers.ChoiceField(choices=Message.InputMode.choices, default=Message.InputMode.TEXT)
 
 
 class Sessions(APIView):
     def get(self, request):
-        rows = Session.objects.filter(owner=request.user).order_by("-updated_at")
+        latest = Analysis.objects.filter(message__session_id=OuterRef("pk")).order_by("-message_id")
+        rows = Session.objects.filter(owner=request.user).annotate(
+            risk_level=Subquery(latest.values("risk_level")[:1]),
+            risk_score=Subquery(latest.values("risk_score")[:1]),
+        ).order_by("-updated_at", "-id")
         return Response([
             {"id": row.pk, "title": row.title, "reply_mode": row.reply_mode,
+             "risk_level": row.risk_level, "risk_score": row.risk_score,
              "updated_at": localtime(row.updated_at)}
             for row in rows
         ])
@@ -60,7 +68,10 @@ class SessionDetail(APIView):
     def get(self, request, pk):
         row = owned_session(request, pk)
         messages = []
-        rows = row.messages.select_related("result").prefetch_related("result__detected_urls").order_by("id")
+        rows = row.messages.select_related("result__scam_type").prefetch_related(
+            "result__detected_urls",
+            Prefetch("result__recommendations", queryset=ordered_recommendations()),
+        ).order_by("id")
         for msg in rows:
             item = {"id": msg.pk, "role": msg.role, "content": msg.content, "input_mode": msg.input_mode}
             if msg.role == "user":
@@ -91,9 +102,31 @@ class Messages(APIView):
         row = owned_session(request, pk)
         data = MessageInput(data=request.data)
         data.is_valid(raise_exception=True)
-        message = mask_personal_information(data.validated_data["message"])
+        raw_message = data.validated_data["message"]
+        message = mask_personal_information(raw_message)
         history = list(row.messages.order_by("-id").values("role", "content")[:20])
-        reply = call_ai("chat", json={"message": message, "history": history[::-1]})
+        previous = Analysis.objects.filter(message__session=row).order_by("-message_id").first()
+        context = {
+            "summary": previous.summary.splitlines()[:3],
+            "risk_level": previous.risk_level,
+            "risk_score": previous.risk_score,
+            "action_guide": previous.action_guide[:6],
+        } if previous else None
+        scam_types = dict(Fraud.objects.order_by("code").values_list("code", "title")[:200])
+        reply = call_ai("chat", json={
+            "message": message,
+            "history": [
+                {**turn, "content": mask_personal_information(turn["content"])}
+                for turn in reversed(history)
+            ],
+            "request_type": data.validated_data["request_type"],
+            "input_mode": data.validated_data["input_mode"],
+            "previous_analysis": context,
+            "age_group": request.user.age_group,
+            "scam_type_codes": list(scam_types),
+            "scam_type_names": scam_types,
+            "representative_number": mentions_representative_number(raw_message),
+        })
         with transaction.atomic():
             row = owned_session(request, pk)
             input_mode = data.validated_data["input_mode"]
@@ -102,9 +135,23 @@ class Messages(APIView):
                 role="assistant", content=reply["answer"], sources=reply["sources"], input_mode=input_mode,
             )
             if reply["analysis"] is not None:
-                save_analysis(user, reply["analysis"])
+                analysis = save_analysis(user, reply["analysis"])
+                reply["analysis"]["scam_type"] = analysis.scam_type.code if analysis.scam_type_id else None
+                reply["analysis"]["scam_type_id"] = analysis.scam_type_id
+                reply["analysis"]["recommendations"] = recommendation_payload(
+                    ordered_recommendations().filter(analysis=analysis),
+                )
             row.save(update_fields=["updated_at"])
         return Response({
             "user_message_id": user.pk, "assistant_message_id": assistant.pk,
             **reply, "created_at": localtime(assistant.created_at),
         }, status=201)
+
+
+class RecommendationClick(APIView):
+    def post(self, request, pk, recommendation_id):
+        session = owned_session(request, pk)
+        rows = AnalysisRecommendation.objects.filter(analysis__message__session=session)
+        recommendation = get_object_or_404(rows, pk=recommendation_id)
+        rows.filter(pk=recommendation.pk, is_clicked=False).update(is_clicked=True)
+        return Response({"id": recommendation.pk, "is_clicked": True})

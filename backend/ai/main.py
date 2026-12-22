@@ -10,7 +10,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as HTTPError
 
-from . import speech
+from . import chatbot, llm, speech
+from .references import KOREAN, SYNTHETIC, reference_index
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 app = FastAPI(title="FinSiren Internal")
@@ -49,27 +50,43 @@ class Turn(BaseModel):
 
 
 class Chat(BaseModel):
-    message: str = Field(min_length=1)
-    history: list[Turn]
+    message: str = Field(min_length=1, max_length=4000)
+    history: list[Turn] = Field(max_length=20)
+    input_mode: Literal["TEXT", "VOICE"] = "TEXT"
+    request_type: Literal["AUTO", "ANALYZE", "QUESTION"] = "AUTO"
+    previous_analysis: chatbot.PreviousAnalysis | None = None
+    age_group: str | None = Field(default=None, max_length=10)
+    scam_type_codes: list[str] = Field(default_factory=list, max_length=200)
+    scam_type_names: dict[str, str] = Field(default_factory=dict, max_length=200)
+    representative_number: bool = False
 
 
 @app.get(prefix + "/health")
 def health():
-    return JSONResponse({"status": "degraded", "model_loaded": False}, status_code=503)
+    gms = llm.ready()
+    counts = reference_index().counts
+    sources = {name: counts[name] for name in (SYNTHETIC, KOREAN)}
+    healthy = gms and all(sources.values())
+    return JSONResponse(
+        {"status": "healthy" if healthy else "degraded", "model_loaded": gms,
+         "rules_available": True, "datasets": sources},
+        status_code=200 if healthy else 503,
+    )
 
 
 @router.post("/predict/smishing")
 def predict(payload: Text):
-    return {"prediction": "unknown", "confidence": None}
+    result = chatbot.analyze(payload.text, use_llm=False)["analysis"]
+    return {key: result[key] for key in ("prediction", "confidence")}
 
 
 @router.post("/chat")
 def chat(payload: Chat):
-    # 모델 연결 전에는 실제 위험도나 근거를 생성하지 않는다.
-    analysis = {**predict(Text(text=payload.message)), "risk_level": "unknown",
-                "risk_factors": [], "url_results": []}
-    return {"intent": "smishing_analysis", "answer": "개발용 응답입니다. 현재 스미싱 여부를 판단할 수 없습니다.",
-            "analysis": analysis, "sources": []}
+    return chatbot.respond(
+        payload.message, payload.history, payload.previous_analysis, payload.request_type, payload.age_group,
+        scam_types={code: payload.scam_type_names.get(code, '') for code in payload.scam_type_codes},
+        representative_number=payload.representative_number,
+    )
 
 
 @router.post("/speech/stt")

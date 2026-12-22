@@ -29,8 +29,9 @@ class PostSerializer(serializers.ModelSerializer):
         model = Post
         fields = (
             "id", "author", "category", "scam_type", "title", "content",
-            "like_count", "comment_count", "liked", "created_at", "updated_at",
+            "view_count", "like_count", "comment_count", "liked", "created_at", "updated_at",
         )
+        read_only_fields = ("view_count",)
 
     def update(self, instance, validated_data):
         for field, value in validated_data.items():

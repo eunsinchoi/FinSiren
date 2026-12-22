@@ -92,6 +92,9 @@ class Fraud(Article):
     class Meta:
         db_table = "scam_types"
 
+    def __str__(self):
+        return self.title
+
 
 class ScamSample(models.Model):
     scam_type = models.ForeignKey(Fraud, related_name="samples", on_delete=models.CASCADE)
@@ -108,6 +111,9 @@ class Analysis(models.Model):
     risk_level = models.CharField(max_length=10)
     risk_score = models.IntegerField(null=True, blank=True)
     summary = models.TextField(blank=True)
+    requested_action = models.TextField(blank=True)
+    glossary = models.JSONField(default=list, blank=True)
+    analysis_source = models.CharField(max_length=12, blank=True)
     red_flags = models.JSONField(default=list, blank=True)
     action_guide = models.JSONField(default=list, blank=True)
     prediction = models.CharField(max_length=30, default="unknown")
@@ -153,6 +159,7 @@ class Post(models.Model):
     category = models.CharField(max_length=10, choices=Category.choices)
     title = models.CharField(max_length=100)
     content = models.TextField()
+    view_count = models.PositiveBigIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

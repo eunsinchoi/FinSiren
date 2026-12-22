@@ -69,6 +69,27 @@ class CommunityTests(APITestCase):
         self.assertEqual(self.client.delete(self.detail).status_code, 204)
         self.assertEqual(self.client.get(self.detail).status_code, 404)
 
+    def test_only_authenticated_detail_get_increments_view_count(self):
+        self.assertEqual(self.client.get(self.detail).status_code, 401)
+        self.client.force_authenticate(self.reader)
+
+        listing = self.client.get(self.posts).json()["results"]
+        self.assertEqual(listing[0]["view_count"], 0)
+        self.assertEqual(self.client.head(self.detail).status_code, 200)
+
+        for expected in (1, 2):
+            opened = self.client.get(self.detail)
+            self.assertEqual(opened.status_code, 200)
+            self.assertEqual(opened.json()["view_count"], expected)
+        self.assertEqual(self.client.get(self.posts).json()["results"][0]["view_count"], 2)
+
+        self.client.force_authenticate(self.author)
+        edited = self.client.patch(self.detail, {"title": "수정", "view_count": 999}, format="json")
+        self.assertEqual(edited.status_code, 200)
+        self.assertEqual(edited.json()["view_count"], 2)
+        self.post.refresh_from_db()
+        self.assertEqual(self.post.view_count, 2)
+
     def test_comments_mask_and_can_only_be_deleted_by_their_author(self):
         self.client.force_authenticate(self.reader)
         created = self.client.post(self.comments, {"content": "전화 010.1234.5678"}, format="json")

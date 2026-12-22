@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from rest_framework.test import APITestCase
 
 from ai.main import app
-from finsiren.models import Analysis, Message
+from finsiren.models import Analysis, Fraud, Message
 
 BASE = "/api/v1/finsiren/"
 AI = "/internal/v1/finsiren/"
@@ -187,6 +187,53 @@ class ContractTests(APITestCase):
         self.assertEqual(self.client.get(detail).status_code, 404)
         self.assertFalse(Message.objects.filter(session_id=session["id"]).exists())
         self.assertFalse(Analysis.objects.filter(message_id=messages[0]["id"]).exists())
+
+    def test_analysis_fields_persist_and_followup_does_not_replace_latest_risk(self):
+        owner = User.objects.create_user("analysis-owner")
+        self.client.force_authenticate(owner)
+        url = BASE + "chat/sessions/"
+        created = self.client.post(url, {}, format="json")
+        session = created.json()["id"]
+        detail = f"{url}{session}/"
+        scam_type = Fraud.objects.get(pk=1)
+        response_data = {
+            "intent": "smishing_analysis", "answer": "공식 앱을 확인하세요.", "sources": [],
+            "analysis": {
+                "prediction": "suspected_smishing", "risk_level": "high", "risk_score": 85,
+                "summary": ["첫 줄", "둘째 줄", "셋째 줄"],
+                "requested_action": "정보 입력", "glossary": [{"term": "인증", "meaning": "신원 확인"}],
+                "risk_factors": ["입력 요구"], "action_guide": ["공식 앱 확인"],
+                "analysis_source": "gms", "url_results": [], "confidence": None,
+                "scam_type": scam_type.code,
+            },
+        }
+        with patch("finsiren.chat.call_ai", return_value=response_data):
+            posted = self.client.post(detail + "messages/", {
+                "message": "확인할 문자입니다.", "request_type": "ANALYZE",
+            }, format="json")
+        self.assertEqual(posted.status_code, 201)
+        self.assertEqual(
+            self.client.get(detail).json()["messages"][0]["analysis"],
+            {**response_data["analysis"], "scam_type_id": scam_type.pk,
+             "recommendations": posted.json()["analysis"]["recommendations"]},
+        )
+        self.assertEqual(posted.json()["analysis"]["scam_type_id"], scam_type.pk)
+        self.assertEqual(Analysis.objects.get(message__session_id=session).scam_type_id, scam_type.pk)
+        self.assertEqual(self.client.get(url).json()[0]["risk_score"], 85)
+
+        with patch("finsiren.chat.call_ai", return_value={
+            "intent": "fraud_response", "answer": "공식 경로로 확인하세요.", "analysis": None, "sources": [],
+        }) as upstream:
+            posted = self.client.post(detail + "messages/", {
+                "message": "다음은요?", "request_type": "QUESTION", "input_mode": "VOICE",
+            }, format="json")
+        self.assertEqual(posted.status_code, 201)
+        context = upstream.call_args.kwargs["json"]
+        self.assertEqual(context["input_mode"], "VOICE")
+        self.assertEqual(context["request_type"], "QUESTION")
+        self.assertEqual(context["previous_analysis"]["summary"], ["첫 줄", "둘째 줄", "셋째 줄"])
+        self.assertEqual(len(context["history"]), 2)
+        self.assertEqual(self.client.get(url).json()[0]["risk_level"], "high")
 
     def test_voice(self):
         self.client.force_authenticate(User.objects.create_user("speaker"))

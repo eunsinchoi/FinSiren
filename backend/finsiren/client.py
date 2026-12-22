@@ -23,7 +23,10 @@ def call_ai(path, **kwargs):
         fields = ("answer", "intent", "analysis", "sources") if path == "chat" else ("text", "language")
         if not isinstance(data, dict) or not all(key in data for key in fields):
             raise ValueError()
-        return {key: data[key] for key in fields}
+        payload = {key: data[key] for key in fields}
+        if path == "chat" and data.get("answer_source") in ("gms", "rules"):
+            payload["answer_source"] = data["answer_source"]
+        return payload
     except requests.Timeout as exc:
         raise ServiceError(504, "AI_TIMEOUT", "AI 응답 시간이 초과되었습니다.") from exc
     except requests.RequestException as exc:
