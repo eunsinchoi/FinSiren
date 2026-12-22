@@ -11,7 +11,7 @@ const auth = useAuthStore()
     :aria-pressed="auth.easyMode"
     @click="auth.easyMode = !auth.easyMode"
   >
-    큰 화면
+    큰 글씨
     <span class="state" :class="{ on: auth.easyMode }">{{ auth.easyMode ? 'ON' : 'OFF' }}</span>
   </button>
 </template>

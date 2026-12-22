@@ -16,7 +16,7 @@ html {
   font-size: 16px;
 }
 
-/* 큰 화면: rem 단위로 쓴 크기가 전부 함께 커짐 */
+/* 큰 글씨: rem 단위로 쓴 크기가 전부 함께 커짐 */
 html.easy-mode {
   font-size: 20px;
   --color-primary: #1d4ed8;
