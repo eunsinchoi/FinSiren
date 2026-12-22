@@ -2,7 +2,8 @@ import axios from 'axios'
 import router from '@/router'
 import { useAuthStore } from '@/stores/auth'
 
-const BASE_URL = '/api/v1/finsiren/'
+const BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || '/api/v1/finsiren/'
 
 const api = axios.create({ baseURL: BASE_URL, timeout: 10000 })
 
