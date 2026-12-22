@@ -62,7 +62,8 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   // 메시지를 보내고 대화 id를 돌려줌. 새 대화면 대화방부터 만듦
-  async function send(text) {
+  // requestType: ANALYZE(문자 분석) 또는 QUESTION(대화)
+  async function send(text, requestType) {
     const startedAt = currentId.value
     const startedView = viewId
     const pendingId = `pending-${Date.now()}`
@@ -74,7 +75,7 @@ export const useChatStore = defineStore('chat', () => {
       if (!id) id = (await api.post('chat/sessions/', { title: makeTitle(text) })).data.id
       const { data } = await api.post(
         `chat/sessions/${id}/messages/`,
-        { message: text },
+        { message: text, request_type: requestType },
         { timeout: AI_TIMEOUT },
       )
       // 답변을 기다리는 사이 다른 대화로 옮겼으면 화면에 넣지 않음 (서버에는 저장됨)
