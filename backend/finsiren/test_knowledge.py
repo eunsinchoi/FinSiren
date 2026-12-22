@@ -29,12 +29,12 @@ class KnowledgeTests(APITestCase):
         related = retrieve_knowledge("가족이 돈을 보내 달라고 해요")
         self.assertTrue(any(item["id"] == f"fraud-{self.fraud.pk}" for item in related))
 
-    def test_knowledge_reaches_fastapi_and_sources_are_saved(self):
+    def test_knowledge_reaches_ai_service_and_sources_are_saved(self):
         owner = get_user_model().objects.create_user("knowledge-user")
         session = Session.objects.create(owner=owner)
         self.client.force_authenticate(owner)
         sources = [{"title": self.faq.question, "url": f"/api/v1/finsiren/faq/{self.faq.pk}/"}]
-        with patch("finsiren.chat.call_ai", return_value={
+        with patch("finsiren.chat.chat_response", return_value={
             "intent": "fraud_response", "answer": "앱도 설치하셨나요?",
             "analysis": None, "sources": sources, "answer_source": "gms",
         }) as upstream:
@@ -44,6 +44,6 @@ class KnowledgeTests(APITestCase):
                 format="json",
             )
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(upstream.call_args.kwargs["json"]["knowledge"][0]["id"], f"faq-{self.faq.pk}")
+        self.assertEqual(upstream.call_args.args[0]["knowledge"][0]["id"], f"faq-{self.faq.pk}")
         self.assertEqual(response.json()["sources"], sources)
         self.assertEqual(Message.objects.get(session=session, role="assistant").sources, sources)

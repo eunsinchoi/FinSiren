@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from .analysis import analysis_response, save_analysis
 from .knowledge import retrieve_knowledge
-from .client import call_ai
+from ai.service import chat_response
 from .masking import mask_personal_information, mentions_representative_number
 from .models import Analysis, AnalysisRecommendation, Fraud, Message, Session
 from .recommendations import ordered_recommendations, recommendation_payload
@@ -116,7 +116,7 @@ class Messages(APIView):
             "risk_factors": previous.red_flags[:8],
         } if previous else None
         scam_types = dict(Fraud.objects.order_by("code").values_list("code", "title")[:200])
-        reply = call_ai("chat", json={
+        reply = chat_response({
             "message": message,
             "history": [
                 {**turn, "content": mask_personal_information(turn["content"])}

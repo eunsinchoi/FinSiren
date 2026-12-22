@@ -72,6 +72,6 @@ def ready():
     if config == cached_config and time.monotonic() - checked_at < 30:
         return available
     try:
-        return complete('Reply only with the JSON object {"ready": true}.', {}, timeout=(2, 3)).get("ready") is True
+        return complete('Reply only with the JSON object {"ready": true}.', {}, timeout=(2, 10)).get("ready") is True
     except ModelUnavailable:
         return False

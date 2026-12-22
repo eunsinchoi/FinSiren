@@ -6,16 +6,16 @@ from unittest import TestCase
 from unittest.mock import patch
 
 import requests
-from fastapi.testclient import TestClient
 
-from .main import app
+from finsiren.errors import ServiceError
+
+from .service import chat_response, health_status
 from .references import KOREAN, SYNTHETIC, reference_index
 from .risk_rules import evaluate
 from .url_safety import check_links, extract_links
 
 
 class ChatPipelineTests(TestCase):
-    prefix = "/internal/v1/finsiren"
     sample = "긴급 보안 확인을 위해 민감한 정보를 입력하라는 검증용 문자입니다. https://example.invalid/check"
 
     @staticmethod
@@ -38,7 +38,7 @@ class ChatPipelineTests(TestCase):
             encoding="utf-8",
         )
         env = patch.dict(os.environ, {
-            "AI_SERVICE_TOKEN": "test-token", "GMS_KEY": "test-gateway-key",
+            "GMS_KEY": "test-gateway-key",
             "GMS_BASE_URL": "https://gms.invalid/v1", "GMS_LLM_MODEL": "gpt-test",
             "SAFE_BROWSING_API_KEY": "",
             "SMISHING_SYNTHETIC_DIR": str(root), "SMISHING_KOREAN_CSV": str(csv),
@@ -47,8 +47,13 @@ class ChatPipelineTests(TestCase):
         self.addCleanup(env.stop)
         reference_index.cache_clear()
         self.addCleanup(reference_index.cache_clear)
-        self.client = TestClient(app, headers={"Authorization": "Bearer test-token"})
-        self.addCleanup(self.client.close)
+
+    @patch("ai.chatbot.respond")
+    def test_direct_chat_validates_input_before_calling_model(self, respond):
+        with self.assertRaises(ServiceError) as error:
+            chat_response({"message": "질문", "history": [], "request_type": "INVALID"})
+        self.assertEqual(error.exception.status_code, 400)
+        respond.assert_not_called()
 
     @patch("ai.llm.requests.post")
     def test_gms_receives_reference_labels_and_produces_structured_analysis(self, post):
@@ -60,12 +65,11 @@ class ChatPipelineTests(TestCase):
             "risk_level": "DANGER", "risk_score": 75, "scam_type": "scam-1",
             "red_flags": ["개인정보 요구"], "action_guide": ["공식 앱 이용"],
         })
-        response = self.client.post(self.prefix + "/chat", json={
+        response = chat_response({
             "message": self.sample, "history": [], "request_type": "ANALYZE",
             "scam_type_codes": ["scam-1"],
         })
-        self.assertEqual(response.status_code, 200)
-        data = response.json()
+        data = response
         self.assertEqual(data["answer_source"], "gms")
         self.assertEqual(data["analysis"]["risk_level"], "high")
         self.assertEqual(data["analysis"]["scam_type"], "scam-1")
@@ -86,15 +90,14 @@ class ChatPipelineTests(TestCase):
 
     @patch("ai.llm.requests.post", side_effect=requests.Timeout)
     def test_provider_timeout_falls_back_to_local_rules_and_marks_degraded(self, post):
-        result = self.client.post(self.prefix + "/chat", json={"message": self.sample, "history": []})
-        self.assertEqual(result.status_code, 200)
-        self.assertEqual(result.json()["answer_source"], "rules")
-        self.assertIsNotNone(result.json()["analysis"]["risk_score"])
-        self.assertEqual(len(result.json()["analysis"]["summary"]), 3)
-        ready = self.client.get(self.prefix + "/health")
-        self.assertEqual(ready.status_code, 503)
-        self.assertTrue(ready.json()["rules_available"])
-        self.assertEqual(ready.json()["datasets"], {SYNTHETIC: 1, KOREAN: 1})
+        result = chat_response({"message": self.sample, "history": []})
+        self.assertEqual(result["answer_source"], "rules")
+        self.assertIsNotNone(result["analysis"]["risk_score"])
+        self.assertEqual(len(result["analysis"]["summary"]), 3)
+        ready = health_status()
+        self.assertEqual(ready["status"], "degraded")
+        self.assertTrue(ready["rules_available"])
+        self.assertEqual(ready["datasets"], {SYNTHETIC: 1, KOREAN: 1})
 
     @patch("ai.llm.requests.post")
     def test_voice_question_includes_previous_analysis_and_does_not_create_analysis(self, post):
@@ -102,13 +105,12 @@ class ChatPipelineTests(TestCase):
         post.return_value.json.return_value = self.output({
             "answer": "공식 앱을 직접 열어 확인하세요.", "intent": "fraud_response",
         })
-        result = self.client.post(self.prefix + "/chat", json={
+        result = chat_response({
             "message": "지금 뭘 할까요?", "input_mode": "VOICE", "request_type": "QUESTION",
             "history": [{"role": "user", "content": "이전 문자"}] * 20,
             "previous_analysis": {"summary": ["이전 분석"], "risk_level": "high", "risk_score": 80},
         })
-        self.assertEqual(result.status_code, 200)
-        self.assertIsNone(result.json()["analysis"])
+        self.assertIsNone(result["analysis"])
         header, _, data = post.call_args.kwargs["json"]["input"].partition("\n")
         self.assertIn("JSON", header)
         request = json.loads(data)
@@ -121,12 +123,11 @@ class ChatPipelineTests(TestCase):
     def test_explicit_question_keeps_punctuation_and_skips_analysis(self, complete):
         for message in ("링크를 눌러도 되나요", "링크를 눌러도 되나요?", "링크를 눌러도 되나요.", "이미 눌렀어요"):
             with self.subTest(message=message):
-                response = self.client.post(self.prefix + "/chat", json={
+                response = chat_response({
                     "message": message, "request_type": "QUESTION", "history": [],
                 })
-                self.assertEqual(response.status_code, 200, response.content)
-                self.assertEqual(response.json()["intent"], "fraud_response")
-                self.assertIsNone(response.json()["analysis"])
+                self.assertEqual(response["intent"], "fraud_response")
+                self.assertIsNone(response["analysis"])
                 self.assertEqual(complete.call_args.args[1]["message"], message)
 
     @patch("ai.llm.complete", return_value={
@@ -135,23 +136,21 @@ class ChatPipelineTests(TestCase):
     def test_voice_defaults_to_a_question_for_different_phrasings(self, complete):
         for message in ("다음에 뭘 해야 해", "저 링크를 이미 눌렀어", "은행에서 온 건지 궁금합니다"):
             with self.subTest(message=message):
-                response = self.client.post(self.prefix + "/chat", json={
+                response = chat_response({
                     "message": message, "input_mode": "VOICE", "history": [],
                 })
-                self.assertEqual(response.status_code, 200)
-                self.assertIsNone(response.json()["analysis"])
-                self.assertEqual(response.json()["intent"], "fraud_response")
+                self.assertIsNone(response["analysis"])
+                self.assertEqual(response["intent"], "fraud_response")
                 self.assertEqual(complete.call_args.args[1]["message"], message)
 
     @patch("ai.llm.complete", return_value={
         "answer": "가까운 공식 고객센터에서 확인하세요.", "intent": "fraud_response",
     })
     def test_auto_recognizes_open_ended_typed_questions_without_punctuation(self, complete):
-        response = self.client.post(self.prefix + "/chat", json={
+        response = chat_response({
             "message": "지금 어디에 신고하면 좋을지", "history": [],
         })
-        self.assertEqual(response.status_code, 200)
-        self.assertIsNone(response.json()["analysis"])
+        self.assertIsNone(response["analysis"])
         complete.assert_called_once()
 
     @patch("ai.chatbot.analyze", return_value={"analysis": {"risk_level": "medium"}})
@@ -159,22 +158,20 @@ class ChatPipelineTests(TestCase):
         message = "배송 주소가 맞나요?"
         for mode in ("TEXT", "VOICE"):
             with self.subTest(mode=mode):
-                response = self.client.post(self.prefix + "/chat", json={
+                response = chat_response({
                     "message": message, "input_mode": mode, "request_type": "ANALYZE", "history": [],
                 })
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.json()["analysis"]["risk_level"], "medium")
+                self.assertEqual(response["analysis"]["risk_level"], "medium")
                 self.assertEqual(analyze.call_args.args[0], message)
         self.assertEqual(analyze.call_count, 2)
 
     @patch("ai.chatbot.analyze", return_value={"analysis": {"risk_level": "medium"}})
     def test_auto_keeps_a_pasted_url_with_question_mark_on_analysis_path(self, analyze):
         message = "배송 주소를 확인하세요 https://example.invalid/demo?k=1"
-        response = self.client.post(self.prefix + "/chat", json={
+        response = chat_response({
             "message": message, "history": [],
             "previous_analysis": {"summary": [], "risk_level": "medium"},
         })
-        self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(analyze.call_args.args[0], message)
 
     @patch("ai.llm.complete", return_value={
@@ -182,7 +179,7 @@ class ChatPipelineTests(TestCase):
         "source_ids": ["faq-1", "invented-id", "faq-1"],
     })
     def test_followup_uses_guidance_and_filters_unprovided_sources(self, complete):
-        response = self.client.post(self.prefix + "/chat", json={
+        response = chat_response({
             "message": "링크를 눌렀어요", "request_type": "QUESTION", "history": [
                 {"role": "user", "content": "아직 송금은 안 했어요"},
             ],
@@ -192,9 +189,8 @@ class ChatPipelineTests(TestCase):
                 "text": "추가로 앱을 설치하거나 정보를 입력했는지 확인하세요.",
             }],
         })
-        self.assertEqual(response.status_code, 200)
-        self.assertIsNone(response.json()["analysis"])
-        self.assertEqual(response.json()["sources"], [
+        self.assertIsNone(response["analysis"])
+        self.assertEqual(response["sources"], [
             {"title": "링크 클릭 후 대응", "url": "/api/v1/finsiren/faq/1/"},
         ])
         prompt, context = complete.call_args.args
@@ -218,11 +214,10 @@ class ChatPipelineTests(TestCase):
             "action_guide": ["공식 확인"], "risk_level": "SAFE", "risk_score": 0,
             "scam_type": "invented-type",
         }
-        response = self.client.post(self.prefix + "/chat", json={
+        response = chat_response({
             "message": self.sample, "history": [], "scam_type_codes": ["scam-1"],
         })
-        self.assertEqual(response.status_code, 200)
-        result = response.json()["analysis"]
+        result = response["analysis"]
         self.assertEqual((result["risk_level"], result["risk_score"]), ("high", 100))
         self.assertEqual(result["url_results"][0]["status"], "threat_found")
         self.assertIsNone(result["scam_type"])
@@ -239,10 +234,10 @@ class ChatPipelineTests(TestCase):
             "action_guide": ["공식 확인"], "risk_level": "DANGER", "risk_score": 95,
             "scam_type": None,
         }
-        response = self.client.post(self.prefix + "/chat", json={
+        response = chat_response({
             "message": "은행에서 계정 정지와 본인인증 관련 안내를 보냈습니다.", "history": [],
         })
-        self.assertEqual(response.json()["analysis"]["risk_level"], "medium")
+        self.assertEqual(response["analysis"]["risk_level"], "medium")
 
 
 class RiskRuleTests(TestCase):

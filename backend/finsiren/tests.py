@@ -6,14 +6,11 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import resolve
-from fastapi.testclient import TestClient
 from rest_framework.test import APITestCase
 
-from ai.main import app
 from finsiren.models import Analysis, Fraud, Message
 
 BASE = "/api/v1/finsiren/"
-AI = "/internal/v1/finsiren/"
 User = get_user_model()
 
 
@@ -23,15 +20,11 @@ class ContractTests(APITestCase):
     def test_routes_from_spec(self):
         spec = Path(settings.BASE_DIR).parent / "docs" / "FinSiren_API_명세서.md"
         rows = re.findall(r"\| ((?:AI|API)-\d+) \| [^|]+ \| (GET|POST|PUT|DELETE|PATCH) \| `([^`]+)`", spec.read_text())
-        self.assertGreaterEqual(len(rows), 22)
-        paths = app.openapi()["paths"]
+        self.assertGreaterEqual(len(rows), 21)
         for code, method, url in rows:
             with self.subTest(code=code):
-                if code.startswith("AI-"):
-                    self.assertIn(method.lower(), paths[url])
-                else:
-                    view = resolve(re.sub(r"\{[^}]+\}", "1", url)).func.cls
-                    self.assertIn(method, view().allowed_methods)
+                view = resolve(re.sub(r"\{[^}]+\}", "1", url)).func.cls
+                self.assertIn(method, view().allowed_methods)
 
     def test_accounts(self):
         url = BASE + "accounts/"
@@ -143,8 +136,8 @@ class ContractTests(APITestCase):
         self.assertEqual(changed.json()["reply_mode"], "VOICE")
         self.assertEqual(self.client.get(detail).json()["reply_mode"], "VOICE")
         self.assertEqual(self.client.patch(mode, {"reply_mode": "MP3"}, format="json").status_code, 400)
-        with TestClient(app) as internal, patch("finsiren.client.requests.post", side_effect=lambda url, headers, json, **kw: internal.post(AI + "chat", headers=headers, json=json)):
-            response = self.client.post(detail + "messages/", {"message": "010-1234-5678", "input_mode": "VOICE"}, format="json")
+        with patch.dict("os.environ", {"GMS_KEY": ""}):
+            response = self.client.post(detail + "messages/", {"message": "010-1234-5678", "input_mode": "VOICE", "request_type": "ANALYZE"}, format="json")
             self.assertEqual(response.status_code, 201, response.content)
         stored = self.client.get(detail)
         self.assertEqual(stored.status_code, 200)
@@ -167,7 +160,7 @@ class ContractTests(APITestCase):
             (missing_id, 404, "NOT_FOUND"),
         ):
             target = f"{url}{sid}/"
-            with self.subTest(session_id=sid), patch("finsiren.chat.call_ai") as call_ai:
+            with self.subTest(session_id=sid), patch("finsiren.chat.chat_response") as respond:
                 responses = (
                     self.client.get(target),
                     self.client.post(target + "messages/", {"message": "테스트"}, format="json"),
@@ -179,7 +172,7 @@ class ContractTests(APITestCase):
                 for denied in responses:
                     self.assertEqual(denied.status_code, status, denied.content)
                     self.assertEqual(denied.json()["error"]["code"], error_code)
-                call_ai.assert_not_called()
+                respond.assert_not_called()
         self.client.force_authenticate(owner)
         deleted = self.client.delete(detail)
         self.assertEqual(deleted.status_code, 204)
@@ -207,7 +200,7 @@ class ContractTests(APITestCase):
                 "scam_type": scam_type.code,
             },
         }
-        with patch("finsiren.chat.call_ai", return_value=response_data):
+        with patch("finsiren.chat.chat_response", return_value=response_data):
             posted = self.client.post(detail + "messages/", {
                 "message": "확인할 문자입니다.", "request_type": "ANALYZE",
             }, format="json")
@@ -221,14 +214,14 @@ class ContractTests(APITestCase):
         self.assertEqual(Analysis.objects.get(message__session_id=session).scam_type_id, scam_type.pk)
         self.assertEqual(self.client.get(url).json()[0]["risk_score"], 85)
 
-        with patch("finsiren.chat.call_ai", return_value={
+        with patch("finsiren.chat.chat_response", return_value={
             "intent": "fraud_response", "answer": "공식 경로로 확인하세요.", "analysis": None, "sources": [],
         }) as upstream:
             posted = self.client.post(detail + "messages/", {
                 "message": "다음은요?", "request_type": "QUESTION", "input_mode": "VOICE",
             }, format="json")
         self.assertEqual(posted.status_code, 201)
-        context = upstream.call_args.kwargs["json"]
+        context = upstream.call_args.args[0]
         self.assertEqual(context["input_mode"], "VOICE")
         self.assertEqual(context["request_type"], "QUESTION")
         self.assertEqual(context["previous_analysis"]["summary"], ["첫 줄", "둘째 줄", "셋째 줄"])
@@ -237,33 +230,65 @@ class ContractTests(APITestCase):
 
     def test_voice(self):
         self.client.force_authenticate(User.objects.create_user("speaker"))
-        with patch("finsiren.voice.call_ai", return_value={"text": "안녕", "language": "ko"}):
+        with patch("ai.speech.transcribe", return_value="안녕"):
             audio = SimpleUploadedFile("sample.wav", b"sample", "audio/wav")
             self.assertEqual(self.client.post(BASE + "voice/stt/", {"audio": audio}).json()["language"], "ko")
-        with patch("finsiren.voice.call_ai", return_value=b"ID3"):
+        with patch("ai.speech.synthesize", return_value=b"ID3"):
             response = self.client.post(BASE + "voice/tts/", {"text": "안녕"}, format="json", HTTP_ACCEPT="audio/mpeg")
             self.assertEqual(response["Content-Type"], "audio/mpeg")
             self.assertEqual(response.content, b"ID3")
 
-    def test_internal_auth(self):
-        with TestClient(app) as client:
-            self.assertEqual(client.post(AI + "chat", json={}).status_code, 401)
-
-    @patch.dict("os.environ", {"GMS_BASE_URL": "https://gms.invalid/v1", "GMS_KEY": "test", "AI_SERVICE_TOKEN": "test"})
+    @patch.dict("os.environ", {"GMS_BASE_URL": "https://gms.invalid/v1", "GMS_KEY": "test"})
     @patch("ai.speech.requests.post")
     def test_speech_gateway(self, post):
+        self.client.force_authenticate(User.objects.create_user("gateway-speaker"))
         result = post.return_value
         result.status_code = 200
         result.json.return_value = {"text": "테스트"}
-        with TestClient(app, headers={"Authorization": "Bearer test"}) as client:
-            stt = client.post(AI + "speech/stt", files={"audio": ("a.wav", b"sample", "audio/wav")})
-            self.assertEqual(stt.json(), {"text": "테스트", "language": "ko"})
-            self.assertEqual(post.call_args.args[0], "https://gms.invalid/v1/audio/transcriptions")
-            result.content = b"ID3"
-            result.headers = {"Content-Type": "audio/mpeg"}
-            tts = client.post(AI + "speech/tts", json={"text": "테스트"})
-            self.assertEqual(tts.content, b"ID3")
-            self.assertEqual(post.call_args.args[0], "https://gms.invalid/v1/audio/speech")
-            instructions = post.call_args.kwargs["json"]["instructions"]
-            self.assertIn("친근하고 다정하게", instructions)
-            self.assertIn("위험 경고", instructions)
+        stt = self.client.post(BASE + "voice/stt/", {
+            "audio": SimpleUploadedFile("a.wav", b"sample", "audio/wav"),
+        })
+        self.assertEqual(stt.status_code, 200)
+        self.assertEqual(stt.json(), {"text": "테스트", "language": "ko"})
+        self.assertEqual(post.call_args.args[0], "https://gms.invalid/v1/audio/transcriptions")
+        self.assertEqual(post.call_args.kwargs["files"]["file"][0], "a.wav")
+        result.content = b"ID3"
+        result.headers = {"Content-Type": "audio/mpeg"}
+        tts = self.client.post(BASE + "voice/tts/", {"text": "테스트"}, format="json")
+        self.assertEqual(tts.status_code, 200)
+        self.assertEqual(tts.content, b"ID3")
+        self.assertEqual(post.call_args.args[0], "https://gms.invalid/v1/audio/speech")
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(payload["speed"], 1.15)
+        self.assertIn("친근하고 다정하게", payload["instructions"])
+        self.assertIn("위험 경고", payload["instructions"])
+
+    @patch.dict("os.environ", {"GMS_BASE_URL": "https://gms.invalid/v1", "GMS_KEY": "test"})
+    @patch("ai.speech.requests.post")
+    def test_speech_errors_and_validation(self, post):
+        import requests
+
+        self.client.force_authenticate(User.objects.create_user("speech-errors"))
+        post.side_effect = requests.Timeout
+        response = self.client.post(BASE + "voice/tts/", {"text": "테스트"}, format="json")
+        self.assertEqual(response.status_code, 504)
+        self.assertEqual(response.json()["error"]["code"], "AI_TIMEOUT")
+        post.side_effect = None
+        post.return_value.status_code = 429
+        self.assertEqual(self.client.post(
+            BASE + "voice/tts/", {"text": "테스트"}, format="json",
+        ).status_code, 429)
+        post.return_value.status_code = 200
+        post.return_value.headers = {"Content-Type": "text/html"}
+        post.return_value.content = b"invalid audio"
+        self.assertEqual(self.client.post(
+            BASE + "voice/tts/", {"text": "테스트"}, format="json",
+        ).status_code, 502)
+        post.reset_mock()
+        self.assertEqual(self.client.post(
+            BASE + "voice/tts/", {"text": "테스트", "speed": 9}, format="json",
+        ).status_code, 400)
+        self.assertEqual(self.client.post(
+            BASE + "voice/stt/", {"audio": SimpleUploadedFile("big.wav", b"x" * (25 * 1024**2 + 1))},
+        ).status_code, 413)
+        post.assert_not_called()

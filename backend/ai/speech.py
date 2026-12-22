@@ -1,13 +1,13 @@
 import os
 import requests
-from fastapi import HTTPException
+from finsiren.errors import ServiceError
 
 
 def generate(endpoint, **kwargs):
     base = os.getenv("GMS_BASE_URL", "").rstrip("/")
     key = os.getenv("GMS_KEY")
     if not key or not base.startswith("https://"):
-        raise HTTPException(503, "GMS 연결 설정이 필요합니다.")
+        raise ServiceError(503, "GMS_NOT_CONFIGURED", "GMS 연결 설정이 필요합니다.")
     try:
         response = requests.post(
             f"{base}/audio/{endpoint}", headers={"Authorization": f"Bearer {key}"},
@@ -15,7 +15,7 @@ def generate(endpoint, **kwargs):
         )
         if response.status_code != 200:
             status = response.status_code if response.status_code in (413, 429, 503, 504) else 502
-            raise HTTPException(status, "GMS 요청 실패")
+            raise ServiceError(status, "GMS_REQUEST_FAILED", "GMS 요청 실패")
         if endpoint == "speech":
             if response.content and response.headers.get("Content-Type", "").split(";")[0] in (
                 "audio/mpeg", "audio/mp3", "application/octet-stream"
@@ -27,15 +27,15 @@ def generate(endpoint, **kwargs):
                 return data["text"]
         raise ValueError()
     except requests.Timeout as exc:
-        raise HTTPException(504, "GMS 응답 시간 초과") from exc
+        raise ServiceError(504, "AI_TIMEOUT", "GMS 응답 시간이 초과되었습니다.") from exc
     except (requests.RequestException, ValueError) as exc:
-        raise HTTPException(502, "GMS 응답 오류") from exc
+        raise ServiceError(502, "INVALID_AI_RESPONSE", "GMS 응답 형식이 잘못되었습니다.") from exc
 
 
 def transcribe(audio, language):
     return generate("transcriptions", data={
         "model": os.getenv("GMS_STT_MODEL", "whisper-1"), "language": language,
-    }, files={"file": (audio.filename, audio.file, audio.content_type)})
+    }, files={"file": (audio.name, audio, audio.content_type)})
 
 
 def synthesize(text, language, speed):
