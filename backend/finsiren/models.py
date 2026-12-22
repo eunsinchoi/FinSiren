@@ -159,6 +159,7 @@ class Post(models.Model):
     category = models.CharField(max_length=10, choices=Category.choices)
     title = models.CharField(max_length=100)
     content = models.TextField()
+    view_count = models.PositiveBigIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

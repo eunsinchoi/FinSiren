@@ -1,4 +1,4 @@
-from django.db.models import Count, Exists, OuterRef
+from django.db.models import Count, Exists, F, OuterRef
 from django.shortcuts import get_object_or_404
 from rest_framework import generics
 from rest_framework.pagination import PageNumberPagination
@@ -55,6 +55,14 @@ class PostList(PostQueryset, generics.ListCreateAPIView):
 class PostDetail(PostQueryset, generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAuthenticated, IsAuthorOrReadOnly]
     http_method_names = ["get", "patch", "delete", "head", "options"]
+
+    def retrieve(self, request, *args, **kwargs):
+        post = self.get_object()
+        if request.method == "GET":
+            rows = Post.objects.filter(pk=post.pk)
+            rows.update(view_count=F("view_count") + 1)
+            post.view_count = get_object_or_404(rows.values_list("view_count", flat=True))
+        return Response(self.get_serializer(post).data)
 
 
 class CommentList(generics.ListCreateAPIView):
