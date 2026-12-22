@@ -1,5 +1,6 @@
 from django.utils.timezone import localtime
 from django.db import transaction
+from django.db.models import OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
@@ -9,7 +10,7 @@ from rest_framework.views import APIView
 from .analysis import analysis_response, save_analysis
 from .client import call_ai
 from .masking import mask_personal_information
-from .models import Message, Session
+from .models import Analysis, Message, Session
 
 
 class ReplyModeInput(serializers.Serializer):
@@ -22,15 +23,21 @@ class SessionInput(ReplyModeInput):
 
 
 class MessageInput(serializers.Serializer):
-    message = serializers.CharField()
+    message = serializers.CharField(max_length=4000)
+    request_type = serializers.ChoiceField(choices=['AUTO', 'ANALYZE', 'QUESTION'], default='AUTO')
     input_mode = serializers.ChoiceField(choices=Message.InputMode.choices, default=Message.InputMode.TEXT)
 
 
 class Sessions(APIView):
     def get(self, request):
-        rows = Session.objects.filter(owner=request.user).order_by("-updated_at")
+        latest = Analysis.objects.filter(message__session_id=OuterRef("pk")).order_by("-message_id")
+        rows = Session.objects.filter(owner=request.user).annotate(
+            risk_level=Subquery(latest.values("risk_level")[:1]),
+            risk_score=Subquery(latest.values("risk_score")[:1]),
+        ).order_by("-updated_at", "-id")
         return Response([
             {"id": row.pk, "title": row.title, "reply_mode": row.reply_mode,
+             "risk_level": row.risk_level, "risk_score": row.risk_score,
              "updated_at": localtime(row.updated_at)}
             for row in rows
         ])
@@ -93,7 +100,24 @@ class Messages(APIView):
         data.is_valid(raise_exception=True)
         message = mask_personal_information(data.validated_data["message"])
         history = list(row.messages.order_by("-id").values("role", "content")[:20])
-        reply = call_ai("chat", json={"message": message, "history": history[::-1]})
+        previous = Analysis.objects.filter(message__session=row).order_by("-message_id").first()
+        context = {
+            "summary": previous.summary.splitlines()[:3],
+            "risk_level": previous.risk_level,
+            "risk_score": previous.risk_score,
+            "action_guide": previous.action_guide[:6],
+        } if previous else None
+        reply = call_ai("chat", json={
+            "message": message,
+            "history": [
+                {**turn, "content": mask_personal_information(turn["content"])}
+                for turn in reversed(history)
+            ],
+            "request_type": data.validated_data["request_type"],
+            "input_mode": data.validated_data["input_mode"],
+            "previous_analysis": context,
+            "age_group": request.user.age_group,
+        })
         with transaction.atomic():
             row = owned_session(request, pk)
             input_mode = data.validated_data["input_mode"]
