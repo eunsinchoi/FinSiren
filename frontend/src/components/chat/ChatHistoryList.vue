@@ -9,7 +9,6 @@ const route = useRoute()
 const router = useRouter()
 const loading = ref(chat.conversations.length === 0)
 const error = ref('')
-const riskLabels = { high: '위험', medium: '주의', low: '위험 미탐지', unknown: '판단 어려움' }
 
 onMounted(async () => {
   try {
@@ -46,10 +45,7 @@ function formatDate(value) {
     <div v-for="item in chat.conversations" :key="item.id" class="item">
       <RouterLink :to="{ name: 'chat', params: { id: item.id } }" class="link">
         <span class="title">{{ item.title }}</span>
-        <small>
-          {{ formatDate(item.updated_at) }}
-          <span v-if="riskLabels[item.risk_level]"> · {{ riskLabels[item.risk_level] }}</span>
-        </small>
+        <small>{{ formatDate(item.updated_at) }}</small>
       </RouterLink>
       <button
         type="button"
