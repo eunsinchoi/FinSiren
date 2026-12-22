@@ -54,6 +54,18 @@ class RecommendationTests(APITestCase):
         self.assertEqual(self.post_message("택배 배송 안내입니다.", "unknown"), [])
         self.assertEqual(self.post_message("오늘은 등산하기 좋은 날씨입니다.", "medium"), [])
 
+    def test_generic_message_words_do_not_recommend_a_wedding_invitation(self):
+        wedding = Fraud.objects.create(
+            code="wedding", title="청첩장 위장", category="smishing",
+            summary="모바일 청첩장을 확인해 주세요.",
+            description="[웹발신] 결혼식에 초대합니다. 청첩장을 확인해 주세요.",
+        )
+        message = "[웹발신] 결제 정보에 문제가 있습니다. 링크를 확인해 주세요."
+        self.assertEqual(self.post_message(message, "medium"), [])
+
+        result = self.post_message("[웹발신] 모바일 청첩장을 확인해 주세요.", "medium")
+        self.assertEqual([item["scam_type"] for item in result], [wedding.code])
+
     def test_click_is_scoped_to_owned_session_and_is_idempotent(self):
         first = self.post_message("택배 배송 주소 오류입니다.", "medium")[0]
         url = f"{self.detail}recommendations/{first['id']}/click/"

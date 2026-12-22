@@ -115,6 +115,68 @@ class ChatPipelineTests(TestCase):
         self.assertEqual(len(request["history"]), 20)
         self.assertEqual(request["previous_analysis"]["summary"], ["이전 분석"])
 
+    @patch("ai.llm.complete", return_value={
+        "answer": "문자에 있는 링크는 누르지 마세요.", "intent": "fraud_response",
+    })
+    def test_explicit_question_keeps_punctuation_and_skips_analysis(self, complete):
+        for message in ("링크를 눌러도 되나요", "링크를 눌러도 되나요?", "링크를 눌러도 되나요.", "이미 눌렀어요"):
+            with self.subTest(message=message):
+                response = self.client.post(self.prefix + "/chat", json={
+                    "message": message, "request_type": "QUESTION", "history": [],
+                })
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertEqual(response.json()["intent"], "fraud_response")
+                self.assertIsNone(response.json()["analysis"])
+                self.assertEqual(complete.call_args.args[1]["message"], message)
+
+    @patch("ai.llm.complete", return_value={
+        "answer": "공식 앱에서 확인해 주세요.", "intent": "fraud_response",
+    })
+    def test_voice_defaults_to_a_question_for_different_phrasings(self, complete):
+        for message in ("다음에 뭘 해야 해", "저 링크를 이미 눌렀어", "은행에서 온 건지 궁금합니다"):
+            with self.subTest(message=message):
+                response = self.client.post(self.prefix + "/chat", json={
+                    "message": message, "input_mode": "VOICE", "history": [],
+                })
+                self.assertEqual(response.status_code, 200)
+                self.assertIsNone(response.json()["analysis"])
+                self.assertEqual(response.json()["intent"], "fraud_response")
+                self.assertEqual(complete.call_args.args[1]["message"], message)
+
+    @patch("ai.llm.complete", return_value={
+        "answer": "가까운 공식 고객센터에서 확인하세요.", "intent": "fraud_response",
+    })
+    def test_auto_recognizes_open_ended_typed_questions_without_punctuation(self, complete):
+        response = self.client.post(self.prefix + "/chat", json={
+            "message": "지금 어디에 신고하면 좋을지", "history": [],
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.json()["analysis"])
+        complete.assert_called_once()
+
+    @patch("ai.chatbot.analyze", return_value={"analysis": {"risk_level": "medium"}})
+    def test_explicit_analysis_accepts_question_marks_in_received_messages(self, analyze):
+        message = "배송 주소가 맞나요?"
+        for mode in ("TEXT", "VOICE"):
+            with self.subTest(mode=mode):
+                response = self.client.post(self.prefix + "/chat", json={
+                    "message": message, "input_mode": mode, "request_type": "ANALYZE", "history": [],
+                })
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["analysis"]["risk_level"], "medium")
+                self.assertEqual(analyze.call_args.args[0], message)
+        self.assertEqual(analyze.call_count, 2)
+
+    @patch("ai.chatbot.analyze", return_value={"analysis": {"risk_level": "medium"}})
+    def test_auto_keeps_a_pasted_url_with_question_mark_on_analysis_path(self, analyze):
+        message = "배송 주소를 확인하세요 https://example.invalid/demo?k=1"
+        response = self.client.post(self.prefix + "/chat", json={
+            "message": message, "history": [],
+            "previous_analysis": {"summary": [], "risk_level": "medium"},
+        })
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(analyze.call_args.args[0], message)
+
     @patch.dict(os.environ, {"SAFE_BROWSING_API_KEY": "google-test-key"})
     @patch("ai.url_safety.requests.post")
     @patch("ai.llm.complete")
