@@ -12,6 +12,8 @@ const postUrl = `community/posts/${route.params.id}/`
 const post = ref(null)
 const comments = ref([])
 const newComment = ref('')
+const editingId = ref(null) // 수정 중인 댓글
+const editText = ref('')
 const loading = ref(true)
 const busy = ref(false) // 저장·삭제 요청이 겹치지 않게 막음
 const error = ref('')
@@ -66,6 +68,21 @@ const addComment = () =>
     newComment.value = ''
   })
 
+function startEdit(comment) {
+  editingId.value = comment.id
+  editText.value = comment.content
+}
+
+const saveComment = (comment) =>
+  run(async () => {
+    if (!editText.value.trim()) return
+    const { data } = await api.patch(`${postUrl}comments/${comment.id}/`, {
+      content: editText.value,
+    })
+    Object.assign(comment, data) // 개인정보가 가려진 내용과 is_edited
+    editingId.value = null
+  })
+
 function removeComment(id) {
   if (!window.confirm('댓글을 삭제할까요?')) return
   run(async () => {
@@ -92,7 +109,10 @@ function removePost() {
   <template v-else>
     <article class="card">
       <h1>{{ post.title }}</h1>
-      <p class="meta">{{ post.author.nickname || '익명' }} · {{ formatDate(post.created_at) }}</p>
+      <p class="meta">
+        {{ post.author.nickname || '익명' }} · {{ formatDate(post.created_at) }}
+        <template v-if="post.is_edited"> · 수정됨</template>
+      </p>
       <p class="content">{{ post.content }}</p>
       <div class="actions">
         <button
@@ -105,9 +125,14 @@ function removePost() {
         >
           <span class="heart">{{ post.liked ? '♥' : '♡' }}</span> {{ post.like_count }}
         </button>
-        <button v-if="isMine(post)" type="button" class="btn" :disabled="busy" @click="removePost">
-          삭제
-        </button>
+        <div v-if="isMine(post)" class="owner">
+          <RouterLink
+            :to="{ name: 'post-edit', params: { id: post.id }, query: route.query }"
+            class="btn"
+            >수정</RouterLink
+          >
+          <button type="button" class="btn" :disabled="busy" @click="removePost">삭제</button>
+        </div>
       </div>
     </article>
 
@@ -117,17 +142,40 @@ function removePost() {
         <li v-for="comment in comments" :key="comment.id">
           <p class="meta">
             {{ comment.author.nickname || '익명' }} · {{ formatDate(comment.created_at) }}
-            <button
-              v-if="isMine(comment)"
-              type="button"
-              class="remove"
-              :disabled="busy"
-              @click="removeComment(comment.id)"
-            >
-              삭제
-            </button>
+            <template v-if="comment.is_edited"> · 수정됨</template>
+            <template v-if="isMine(comment) && editingId !== comment.id">
+              <button
+                type="button"
+                class="text-button"
+                :disabled="busy"
+                @click="startEdit(comment)"
+              >
+                수정
+              </button>
+              <button
+                type="button"
+                class="text-button"
+                :disabled="busy"
+                @click="removeComment(comment.id)"
+              >
+                삭제
+              </button>
+            </template>
           </p>
-          <p class="content">{{ comment.content }}</p>
+          <form v-if="editingId === comment.id" @submit.prevent="saveComment(comment)">
+            <textarea
+              v-model="editText"
+              class="input"
+              rows="2"
+              aria-label="댓글 수정"
+              required
+            ></textarea>
+            <button type="button" class="btn" :disabled="busy" @click="editingId = null">
+              취소
+            </button>
+            <button type="submit" class="btn btn-primary" :disabled="busy">저장</button>
+          </form>
+          <p v-else class="content">{{ comment.content }}</p>
         </li>
       </ul>
       <form @submit.prevent="addComment">
@@ -182,6 +230,10 @@ article .content {
   display: flex;
   justify-content: space-between;
 }
+.owner {
+  display: flex;
+  gap: 0.5rem;
+}
 ul {
   margin: 0;
   padding: 0;
@@ -191,7 +243,7 @@ li {
   padding: 0.875rem 0;
   border-top: 1px solid var(--color-border);
 }
-.remove {
+.text-button {
   margin-left: 0.5rem;
   padding: 0;
   border: none;
@@ -212,5 +264,15 @@ textarea {
 }
 form .btn {
   flex-shrink: 0;
+}
+/* 좁은 화면에서는 댓글 수정 칸을 넓게 쓰고 버튼은 아랫줄로 */
+@media (max-width: 600px) {
+  li form {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  li textarea {
+    flex-basis: 100%;
+  }
 }
 </style>
