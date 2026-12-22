@@ -61,6 +61,18 @@ api.interceptors.response.use(
   },
 )
 
+// 서버가 10개씩 나눠 보내는 목록을 끝까지 받아옴
+export async function fetchAllPages(url) {
+  const all = []
+  let hasNext = true
+  for (let page = 1; hasNext; page++) {
+    const { data } = await api.get(url, { params: { page } })
+    all.push(...data.results)
+    hasNext = Boolean(data.next)
+  }
+  return all
+}
+
 // 화면에 보여줄 에러 문구
 export function getErrorMessage(error) {
   return (
