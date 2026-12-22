@@ -29,15 +29,20 @@ class PostSerializer(serializers.ModelSerializer):
         model = Post
         fields = (
             "id", "author", "category", "scam_type", "title", "content",
-            "view_count", "like_count", "comment_count", "liked", "created_at", "updated_at",
+            "view_count", "like_count", "comment_count", "liked", "is_edited", "created_at", "updated_at",
         )
-        read_only_fields = ("view_count",)
+        read_only_fields = ("view_count", "is_edited")
 
     def update(self, instance, validated_data):
-        for field, value in validated_data.items():
+        changed = {
+            field: value for field, value in validated_data.items()
+            if getattr(instance, field) != value
+        }
+        for field, value in changed.items():
             setattr(instance, field, value)
-        if validated_data:
-            instance.save(update_fields=[*validated_data, "updated_at"])
+        if changed:
+            instance.is_edited = True
+            instance.save(update_fields=[*changed, "is_edited", "updated_at"])
         return instance
 
 
@@ -47,7 +52,16 @@ class CommentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Comment
-        fields = ("id", "author", "content", "created_at")
+        fields = ("id", "author", "content", "is_edited", "created_at")
+        read_only_fields = ("is_edited",)
+
+    def update(self, instance, validated_data):
+        content = validated_data.get("content", instance.content)
+        if content != instance.content:
+            instance.content = content
+            instance.is_edited = True
+            instance.save(update_fields=["content", "is_edited"])
+        return instance
 
 
 class PostFilters(serializers.Serializer):

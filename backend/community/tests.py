@@ -24,7 +24,8 @@ class CommunityTests(APITestCase):
         for method, path in (
             ("get", self.posts), ("post", self.posts), ("get", self.detail),
             ("patch", self.detail), ("delete", self.detail), ("get", self.comments),
-            ("post", self.comments), ("delete", f"{self.comments}{comment.pk}/"),
+            ("post", self.comments), ("patch", f"{self.comments}{comment.pk}/"),
+            ("delete", f"{self.comments}{comment.pk}/"),
             ("put", self.like), ("delete", self.like),
         ):
             with self.subTest(method=method, path=path):
@@ -124,3 +125,48 @@ class CommunityTests(APITestCase):
         self.assertTrue(PostLike.objects.filter(post=self.post, user=self.reader).exists())
         self.assertEqual(self.client.delete(self.detail).status_code, 204)
         self.assertFalse(PostLike.objects.filter(post=self.post).exists())
+
+    def test_post_edit_flag_tracks_actual_changes_and_cannot_be_overridden(self):
+        self.client.force_authenticate(self.author)
+        self.assertFalse(self.client.get(self.detail).json()["is_edited"])
+        unchanged = self.client.patch(self.detail, {
+            "title": self.post.title, "is_edited": True,
+        }, format="json")
+        self.assertEqual(unchanged.status_code, 200)
+        self.assertFalse(unchanged.json()["is_edited"])
+        changed = self.client.patch(self.detail, {"title": "수정 제목"}, format="json")
+        self.assertTrue(changed.json()["is_edited"])
+        reverted = self.client.patch(self.detail, {
+            "title": "기존 글", "is_edited": False,
+        }, format="json")
+        self.assertTrue(reverted.json()["is_edited"])
+        self.assertTrue(self.client.get(self.posts).json()["results"][0]["is_edited"])
+
+    def test_comment_edit_permissions_masking_and_flag(self):
+        self.client.force_authenticate(self.reader)
+        created = self.client.post(self.comments, {"content": "전화 010-1234-5678"}, format="json")
+        self.assertEqual(created.status_code, 201)
+        self.assertFalse(created.json()["is_edited"])
+        path = f'{self.comments}{created.json()["id"]}/'
+        unchanged = self.client.patch(path, {
+            "content": "전화 010-9999-8888", "is_edited": True,
+        }, format="json")
+        self.assertEqual(unchanged.status_code, 200)
+        self.assertFalse(unchanged.json()["is_edited"])
+
+        self.client.force_authenticate(self.author)
+        self.assertEqual(self.client.patch(path, {"content": "다른 내용"}).status_code, 403)
+        self.client.force_authenticate(self.reader)
+        self.assertEqual(self.client.patch(
+            f'{self.posts}999999/comments/{created.json()["id"]}/', {"content": "내용"},
+        ).status_code, 404)
+        self.assertEqual(self.client.patch(path, {"content": ""}, format="json").status_code, 400)
+        edited = self.client.patch(path, {"content": "수정 연락처 010-7777-8888"}, format="json")
+        self.assertEqual(edited.status_code, 200)
+        self.assertEqual(edited.json()["content"], "수정 연락처 [마스킹]")
+        self.assertTrue(edited.json()["is_edited"])
+        repeated = self.client.patch(path, {"is_edited": False}, format="json")
+        self.assertTrue(repeated.json()["is_edited"])
+        listed = self.client.get(self.comments).json()["results"][0]
+        self.assertTrue(listed["is_edited"])
+        self.assertEqual(listed["author"]["id"], self.reader.pk)
