@@ -264,3 +264,6 @@ class ContractTests(APITestCase):
             tts = client.post(AI + "speech/tts", json={"text": "테스트"})
             self.assertEqual(tts.content, b"ID3")
             self.assertEqual(post.call_args.args[0], "https://gms.invalid/v1/audio/speech")
+            instructions = post.call_args.kwargs["json"]["instructions"]
+            self.assertIn("친근하고 다정하게", instructions)
+            self.assertIn("위험 경고", instructions)
