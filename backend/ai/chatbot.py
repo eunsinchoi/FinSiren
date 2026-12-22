@@ -7,7 +7,7 @@ from typing_extensions import Annotated
 from . import llm
 from .references import KOREAN, KOREAN_URL, SYNTHETIC, reference_index
 from .risk_rules import CAUTION, DANGER, evaluate
-from .url_safety import redact_urls
+from .url_safety import extract_links, redact_urls
 
 RiskText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=250)]
 AnswerText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1800)]
@@ -48,7 +48,16 @@ GUIDE = [
     "문자에 있는 링크나 전화번호를 사용하지 마세요.",
     "직접 찾은 공식 앱이나 대표번호로 내용을 확인하세요.",
 ]
-_QUESTION = re.compile(r"[?？]|(?:인가요|할까요|해도 돼요|뭐예요|어떻게|알려\s*줘)[.!\s]*$")
+_QUESTION_ENDING = re.compile(
+    r"(?:나요|인가요|까요|습니까|합니까|돼요|어때요|어떻게|뭐예요|"
+    r"해도\s*돼|해도\s*될까|알려\s*줘(?:요)?|알려\s*주세요)$"
+)
+_QUESTION_WORD = re.compile(
+    r"(?:^|\s)(?:어디(?:에|서|로)?|어떻게|왜|뭐(?:가|를|라고)?|무엇(?:을|이)?|누구(?:에게)?)(?=\s|$)"
+)
+_CONTEXT_REFERENCE = re.compile(r"(?:^|\s)(?:이거|그거|그럼|아까|방금)(?=\s|$)")
+_QUESTION_MARK = re.compile(r"[?？][.!。！\s]*$")
+_END_PUNCTUATION = re.compile(r"(?<=[가-힣])[?？.!。！\s]+$")
 
 
 def _case_points(matches):
@@ -185,9 +194,23 @@ def _risk_label(score):
     return {"high": "위험", "medium": "주의", "low": "뚜렷한 위험 미탐지", "unknown": "판단 어려움"}[_risk_level(score)]
 
 
-def respond(message, history, previous, request_type, age_group, scam_types=None, representative_number=False):
+def respond(
+    message, history, previous, request_type, age_group, *,
+    input_mode="TEXT", scam_types=None, representative_number=False,
+):
     if request_type == "AUTO":
-        request_type = "QUESTION" if previous and _QUESTION.search(message) else "ANALYZE"
+        if input_mode == "VOICE":
+            request_type = "QUESTION"
+        else:
+            text_without_end_punctuation = _END_PUNCTUATION.sub("", message.strip())
+            looks_like_question = (
+                _QUESTION_MARK.search(message)
+                or _QUESTION_ENDING.search(text_without_end_punctuation)
+                or _QUESTION_WORD.search(text_without_end_punctuation)
+                or (previous and _CONTEXT_REFERENCE.search(text_without_end_punctuation))
+            )
+            contains_message_content = "\n" in message.strip() or extract_links(message)
+            request_type = "QUESTION" if looks_like_question and not contains_message_content else "ANALYZE"
     if request_type == "ANALYZE":
         return analyze(message, age_group, scam_types=scam_types, representative_number=representative_number)
     context = {

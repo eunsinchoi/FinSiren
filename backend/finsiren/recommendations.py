@@ -9,11 +9,13 @@ from .models import AnalysisRecommendation, Fraud
 _MAX_RECOMMENDATIONS = 3
 _MIN_SIMILARITY = 0.08
 _MIN_RELATIVE_SIMILARITY = 0.55
+_GENERIC_WORDS = {"사칭", "사기", "위장", "문자", "링크", "업체", "확인", "발신", "주세요"}
+_WORD_PATTERN = re.compile(r"[가-힣a-z]+")
 
 
 def _ngrams(text):
     text = redact_urls(text).replace("[링크]", " ").replace("[마스킹]", " ").lower()
-    words = re.findall(r"[가-힣a-z]+", text)
+    words = _WORD_PATTERN.findall(text)
     return Counter(
         word[index:index + size]
         for word in words
@@ -30,6 +32,19 @@ def _document(scam_type):
     return _ngrams("\n".join(parts))
 
 
+def _matches_type(message, candidate):
+    title_terms = (
+        term for term in _WORD_PATTERN.findall(candidate.title.lower())
+        if len(term) >= 2 and term not in _GENERIC_WORDS
+    )
+    keywords = (
+        keyword.strip().lower() for keyword in candidate.keywords
+        if isinstance(keyword, str) and len(keyword.strip()) >= 2
+        and keyword.strip().lower() not in _GENERIC_WORDS
+    ) if isinstance(candidate.keywords, list) else ()
+    return any(term in message for term in (*title_terms, *keywords))
+
+
 def _vector(terms, weights):
     return {term: (1 + log(count)) * weights[term] for term, count in terms.items() if term in weights}
 
@@ -42,6 +57,7 @@ def _rank(message, candidates):
     documents = [(item, _document(item)) for item in candidates]
     frequency = Counter(term for _, doc in documents for term in doc)
     weights = {term: log((1 + len(documents)) / (1 + count)) + 1 for term, count in frequency.items()}
+    message = redact_urls(message).lower()
     query = _vector(_ngrams(message), weights)
     query_norm = _norm(query)
     if not query_norm:
@@ -49,6 +65,8 @@ def _rank(message, candidates):
 
     ranked = []
     for candidate, document in documents:
+        if not _matches_type(message, candidate):
+            continue
         vector = _vector(document, weights)
         vector_norm = _norm(vector)
         if not vector_norm:
