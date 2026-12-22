@@ -5,6 +5,7 @@ import { getErrorMessage } from '@/api'
 import { useChatStore } from '@/stores/chat'
 import AnalysisCard from './AnalysisCard.vue'
 import ChatBubble from './ChatBubble.vue'
+import PasteDialog from './PasteDialog.vue'
 
 // id가 없으면 새 대화. voice(대화 모드)는 답변을 소리로 읽어주고, text(채팅 모드)는 글자로만
 const props = defineProps({
@@ -41,6 +42,8 @@ const bubbles = computed(() =>
 )
 
 const text = ref('')
+const pasted = ref('') // '문자 넣기' 창에 붙여넣은 문자
+const pasteDialog = ref(null)
 const error = ref('')
 const loading = ref(false)
 const sending = ref(false)
@@ -139,14 +142,19 @@ function toggleListen() {
   recognition.start()
 }
 
-async function handleSend() {
-  const message = text.value.trim()
+// '문자 넣기'만 문자 분석으로 보내고, 말하기와 채팅 입력은 핀이와의 대화로 보냄
+const handlePaste = () => sendFrom(pasted, 'ANALYZE')
+const handleSend = () => sendFrom(text, 'QUESTION')
+
+// 입력칸(source)을 비우고 보냄. 실패하면 다시 쓰지 않아도 되게 내용을 되돌림
+async function sendFrom(source, requestType) {
+  const message = source.value.trim()
   if (!message || sending.value || loading.value) return
   error.value = ''
-  text.value = ''
+  source.value = ''
   sending.value = true
   try {
-    const id = await chat.send(message)
+    const id = await chat.send(message, requestType)
     if (mounted && isVoice.value)
       speak(chat.messages.findLast((m) => m.role === 'assistant')?.content)
     // 새 대화의 첫 답변을 받으면 그 대화의 주소로 이동 (모드는 그대로 유지)
@@ -155,7 +163,7 @@ async function handleSend() {
     }
   } catch (err) {
     error.value = getErrorMessage(err)
-    text.value = message
+    source.value = message
   } finally {
     sending.value = false
   }
@@ -225,7 +233,8 @@ watch(
         ><span class="typing" aria-label="핀이가 입력하는 중"><i /><i /><i /></span
       ></ChatBubble>
       <ChatBubble v-else key="greeting" v-pop="isNew && Date.now()"
-        >안녕하세요! 금융 문자 지킴이 핀이예요. 받은 문자를 아래 칸에 붙여넣어 주세요.</ChatBubble
+        >안녕하세요! 금융 문자 지킴이 핀이예요.<br />아래 문자 넣기를 눌러 받은 문자를
+        보여주세요.</ChatBubble
       >
       <p v-if="loading" class="notice">대화를 불러오는 중...</p>
       <ChatBubble
@@ -258,37 +267,65 @@ watch(
         ⚠ 비밀번호 · OTP · 인증번호는 {{ voiceOnly ? '말하지' : '입력하지' }} 마세요
       </p>
 
-      <!-- 대화 모드: 말하기 버튼 하나 -->
+      <!-- 대화 모드: 문자 넣기와 말하기 -->
       <div v-if="voiceOnly" class="voice-row">
         <button
           type="button"
-          class="mic"
+          class="round paste"
+          :disabled="listening || sending || loading"
+          @click="pasteDialog.open()"
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 4h16v12H9l-5 4zM8 8.5h8M8 12h5" />
+          </svg>
+          문자 넣기
+        </button>
+        <button
+          type="button"
+          class="round mic"
           :class="{ listening }"
           :aria-pressed="listening"
           :disabled="sending || loading"
           @click="toggleListen"
         >
-          {{ listening ? '듣는 중… (누르면 끝)' : sending ? '핀이가 확인 중…' : '🎤 말하기' }}
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"
+            />
+          </svg>
+          {{ listening ? '듣는 중… (누르면 끝)' : sending ? '핀이가 확인 중…' : '말하기' }}
         </button>
         <p v-if="listening && text" class="heard">"{{ text }}"</p>
       </div>
 
       <div v-else class="input-row">
+        <button
+          type="button"
+          class="btn btn-primary paste"
+          :disabled="sending || loading"
+          @click="pasteDialog.open()"
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 4h16v12H9l-5 4zM8 8.5h8M8 12h5" />
+          </svg>
+          문자 넣기
+        </button>
         <textarea
           v-model="text"
           class="input"
-          rows="2"
-          aria-label="문자 또는 질문"
-          placeholder="문자를 붙여넣거나 질문을 입력하세요"
+          rows="1"
+          aria-label="질문"
+          placeholder="궁금한 점을 입력하세요"
           @keydown.enter.exact="handleEnter"
         />
-        <button class="btn btn-primary" :disabled="sending || loading || !text.trim()">전송</button>
+        <button class="btn send" :disabled="sending || loading || !text.trim()">전송</button>
       </div>
       <small v-if="isVoice && !canListen" class="notice">
         이 브라우저는 음성 인식을 지원하지 않아 글자로 질문해 주세요. 답변은 소리로 읽어드려요.<br />
       </small>
       <small class="notice">전화번호 · 계좌번호 같은 개인정보는 자동으로 가려져요</small>
     </form>
+    <PasteDialog ref="pasteDialog" v-model="pasted" @submit="handlePaste" />
     <div ref="bottom" />
   </section>
 </template>
@@ -298,7 +335,8 @@ watch(
   /* 채팅 모드는 파란색 */
   --chat-bg: #f0f5ff;
   --bubble-bg: #dbe7ff;
-  --bubble-mine: var(--color-primary);
+  --accent: var(--color-primary);
+  --bubble-mine: var(--accent);
   --mode-bg: #dbe7ff;
   --mode-text: var(--color-primary);
 
@@ -316,9 +354,9 @@ watch(
 .chat.voice {
   --chat-bg: #f0faf6;
   --bubble-bg: #d5f1e6;
-  --bubble-mine: #13a37c;
+  --accent: #118062;
   --mode-bg: #d5f1e6;
-  --mode-text: #0f8a68;
+  --mode-text: var(--accent);
 }
 .mode-bar {
   display: flex;
@@ -364,53 +402,75 @@ watch(
   white-space: normal;
   margin-top: 0.5rem;
   padding: 0.2rem 0.6rem;
-  border: 1px solid #13a37c;
+  border: 1px solid var(--accent);
   border-radius: 999px;
   background: white;
-  color: #0f8a68;
+  color: var(--accent);
   font-size: 0.8rem;
+}
+.icon {
+  flex-shrink: 0;
+  width: 1.25em;
+  height: 1.25em;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+.paste,
+.mic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
 }
 .voice-row {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
   margin-bottom: 0.5rem;
 }
-.mic {
-  min-width: 14rem;
-  padding: 1rem 2rem;
-  border: 2px solid #13a37c;
+.round {
+  flex: 0 1 15rem;
+  padding: 1rem 1.25rem;
+  border: 2px solid var(--accent);
   border-radius: 999px;
   background: white;
-  color: #0f8a68;
+  color: var(--accent);
   font-size: 1.25rem;
   font-weight: 700;
   transition:
     background 0.15s,
     box-shadow 0.15s;
 }
-.mic:hover:not(:disabled) {
-  box-shadow: 0 8px 20px rgb(19 163 124 / 25%);
+.round.paste {
+  background: var(--accent);
+  color: white;
+}
+.round:hover:not(:disabled) {
+  box-shadow: 0 8px 20px rgb(17 128 98 / 25%);
 }
 .mic.listening {
-  background: #13a37c;
+  background: var(--accent);
   color: white;
   animation: pulse 1.2s ease-out infinite;
 }
-.mic:disabled {
+.round:disabled {
   opacity: 0.6;
 }
 .heard {
+  flex-basis: 100%;
   color: var(--color-muted);
   text-align: center;
 }
 @keyframes pulse {
   from {
-    box-shadow: 0 0 0 0 rgb(19 163 124 / 45%);
+    box-shadow: 0 0 0 0 rgb(17 128 98 / 45%);
   }
   to {
-    box-shadow: 0 0 0 14px rgb(19 163 124 / 0%);
+    box-shadow: 0 0 0 14px rgb(17 128 98 / 0%);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -419,8 +479,12 @@ watch(
   }
 }
 .voice .btn-primary {
-  border-color: #13a37c;
-  background: #13a37c;
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.send {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .messages {
   display: flex;
@@ -494,5 +558,14 @@ watch(
 }
 .notice {
   color: var(--color-muted);
+}
+/* 좁은 화면에서는 문자 넣기를 윗줄에 넓게 */
+@media (max-width: 600px) {
+  .input-row {
+    flex-wrap: wrap;
+  }
+  .input-row .paste {
+    flex-basis: 100%;
+  }
 }
 </style>
