@@ -92,6 +92,9 @@ class Fraud(Article):
     class Meta:
         db_table = "scam_types"
 
+    def __str__(self):
+        return self.title
+
 
 class ScamSample(models.Model):
     scam_type = models.ForeignKey(Fraud, related_name="samples", on_delete=models.CASCADE)

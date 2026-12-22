@@ -1,6 +1,6 @@
 from django.utils.timezone import localtime
 from django.db import transaction
-from django.db.models import OuterRef, Subquery
+from django.db.models import OuterRef, Prefetch, Subquery
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
@@ -9,8 +9,9 @@ from rest_framework.views import APIView
 
 from .analysis import analysis_response, save_analysis
 from .client import call_ai
-from .masking import mask_personal_information
-from .models import Analysis, Message, Session
+from .masking import mask_personal_information, mentions_representative_number
+from .models import Analysis, AnalysisRecommendation, Fraud, Message, Session
+from .recommendations import ordered_recommendations, recommendation_payload
 
 
 class ReplyModeInput(serializers.Serializer):
@@ -67,7 +68,10 @@ class SessionDetail(APIView):
     def get(self, request, pk):
         row = owned_session(request, pk)
         messages = []
-        rows = row.messages.select_related("result").prefetch_related("result__detected_urls").order_by("id")
+        rows = row.messages.select_related("result__scam_type").prefetch_related(
+            "result__detected_urls",
+            Prefetch("result__recommendations", queryset=ordered_recommendations()),
+        ).order_by("id")
         for msg in rows:
             item = {"id": msg.pk, "role": msg.role, "content": msg.content, "input_mode": msg.input_mode}
             if msg.role == "user":
@@ -98,7 +102,8 @@ class Messages(APIView):
         row = owned_session(request, pk)
         data = MessageInput(data=request.data)
         data.is_valid(raise_exception=True)
-        message = mask_personal_information(data.validated_data["message"])
+        raw_message = data.validated_data["message"]
+        message = mask_personal_information(raw_message)
         history = list(row.messages.order_by("-id").values("role", "content")[:20])
         previous = Analysis.objects.filter(message__session=row).order_by("-message_id").first()
         context = {
@@ -107,6 +112,7 @@ class Messages(APIView):
             "risk_score": previous.risk_score,
             "action_guide": previous.action_guide[:6],
         } if previous else None
+        scam_types = dict(Fraud.objects.order_by("code").values_list("code", "title")[:200])
         reply = call_ai("chat", json={
             "message": message,
             "history": [
@@ -117,6 +123,9 @@ class Messages(APIView):
             "input_mode": data.validated_data["input_mode"],
             "previous_analysis": context,
             "age_group": request.user.age_group,
+            "scam_type_codes": list(scam_types),
+            "scam_type_names": scam_types,
+            "representative_number": mentions_representative_number(raw_message),
         })
         with transaction.atomic():
             row = owned_session(request, pk)
@@ -126,9 +135,23 @@ class Messages(APIView):
                 role="assistant", content=reply["answer"], sources=reply["sources"], input_mode=input_mode,
             )
             if reply["analysis"] is not None:
-                save_analysis(user, reply["analysis"])
+                analysis = save_analysis(user, reply["analysis"])
+                reply["analysis"]["scam_type"] = analysis.scam_type.code if analysis.scam_type_id else None
+                reply["analysis"]["scam_type_id"] = analysis.scam_type_id
+                reply["analysis"]["recommendations"] = recommendation_payload(
+                    ordered_recommendations().filter(analysis=analysis),
+                )
             row.save(update_fields=["updated_at"])
         return Response({
             "user_message_id": user.pk, "assistant_message_id": assistant.pk,
             **reply, "created_at": localtime(assistant.created_at),
         }, status=201)
+
+
+class RecommendationClick(APIView):
+    def post(self, request, pk, recommendation_id):
+        session = owned_session(request, pk)
+        rows = AnalysisRecommendation.objects.filter(analysis__message__session=session)
+        recommendation = get_object_or_404(rows, pk=recommendation_id)
+        rows.filter(pk=recommendation.pk, is_clicked=False).update(is_clicked=True)
+        return Response({"id": recommendation.pk, "is_clicked": True})

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from rest_framework.test import APITestCase
 
 from ai.main import app
-from finsiren.models import Analysis, Message
+from finsiren.models import Analysis, Fraud, Message
 
 BASE = "/api/v1/finsiren/"
 AI = "/internal/v1/finsiren/"
@@ -195,6 +195,7 @@ class ContractTests(APITestCase):
         created = self.client.post(url, {}, format="json")
         session = created.json()["id"]
         detail = f"{url}{session}/"
+        scam_type = Fraud.objects.get(pk=1)
         response_data = {
             "intent": "smishing_analysis", "answer": "공식 앱을 확인하세요.", "sources": [],
             "analysis": {
@@ -203,6 +204,7 @@ class ContractTests(APITestCase):
                 "requested_action": "정보 입력", "glossary": [{"term": "인증", "meaning": "신원 확인"}],
                 "risk_factors": ["입력 요구"], "action_guide": ["공식 앱 확인"],
                 "analysis_source": "gms", "url_results": [], "confidence": None,
+                "scam_type": scam_type.code,
             },
         }
         with patch("finsiren.chat.call_ai", return_value=response_data):
@@ -210,7 +212,13 @@ class ContractTests(APITestCase):
                 "message": "확인할 문자입니다.", "request_type": "ANALYZE",
             }, format="json")
         self.assertEqual(posted.status_code, 201)
-        self.assertEqual(self.client.get(detail).json()["messages"][0]["analysis"], response_data["analysis"])
+        self.assertEqual(
+            self.client.get(detail).json()["messages"][0]["analysis"],
+            {**response_data["analysis"], "scam_type_id": scam_type.pk,
+             "recommendations": posted.json()["analysis"]["recommendations"]},
+        )
+        self.assertEqual(posted.json()["analysis"]["scam_type_id"], scam_type.pk)
+        self.assertEqual(Analysis.objects.get(message__session_id=session).scam_type_id, scam_type.pk)
         self.assertEqual(self.client.get(url).json()[0]["risk_score"], 85)
 
         with patch("finsiren.chat.call_ai", return_value={

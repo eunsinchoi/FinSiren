@@ -56,6 +56,9 @@ class Chat(BaseModel):
     request_type: Literal["AUTO", "ANALYZE", "QUESTION"] = "AUTO"
     previous_analysis: chatbot.PreviousAnalysis | None = None
     age_group: str | None = Field(default=None, max_length=10)
+    scam_type_codes: list[str] = Field(default_factory=list, max_length=200)
+    scam_type_names: dict[str, str] = Field(default_factory=dict, max_length=200)
+    representative_number: bool = False
 
 
 @app.get(prefix + "/health")
@@ -81,6 +84,8 @@ def predict(payload: Text):
 def chat(payload: Chat):
     return chatbot.respond(
         payload.message, payload.history, payload.previous_analysis, payload.request_type, payload.age_group,
+        scam_types={code: payload.scam_type_names.get(code, '') for code in payload.scam_type_codes},
+        representative_number=payload.representative_number,
     )
 
 

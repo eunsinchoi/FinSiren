@@ -16,11 +16,15 @@ class Information(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
     model = None
+    list_fields = ("id", "category", "title", "summary")
+
+    def detail(self, rows, pk):
+        return get_object_or_404(rows.values(*self.detail_fields), pk=pk)
 
     def get(self, request, pk=None):
         rows = self.model.objects.order_by("id")
         if pk is not None:
-            return Response(get_object_or_404(rows.values(*self.detail_fields), pk=pk))
+            return Response(self.detail(rows, pk))
         category = request.query_params.get("category")
         keyword = request.query_params.get("keyword")
         if category:
@@ -34,7 +38,7 @@ class Information(APIView):
             rows = rows.order_by(F("order").asc(nulls_last=True), "id")
             return Response(list(rows.values("id", "category", "question")))
         pages = ArticlePages()
-        items = rows.values("id", "category", "title", "summary")
+        items = rows.values(*self.list_fields)
         return pages.get_paginated_response(pages.paginate_queryset(items, request))
 
 
@@ -46,11 +50,17 @@ class FAQView(Information):
 
 class FraudView(Information):
     model = Fraud
-    search_fields = ("title", "summary", "description", "prevention", "response_guide")
-    detail_fields = (
-        "id", "category", "title", "summary", "description", "prevention", "response_guide",
-        "source", "source_url",
+    list_fields = Information.list_fields + ("code",)
+    search_fields = ("code", "title", "summary", "description", "method", "prevention", "response_guide")
+    detail_fields = list_fields + (
+        "description", "method", "prevention", "response_guide", "source", "source_url",
     )
+
+    def detail(self, rows, pk):
+        fraud = get_object_or_404(rows, pk=pk)
+        item = {name: getattr(fraud, name) for name in self.detail_fields}
+        item["samples"] = list(fraud.samples.order_by("id").values("id", "sample_text", "source"))
+        return item
 
 
 class FinanceView(Information):
