@@ -46,7 +46,7 @@ SSAFY 16기 서울 6반 11조 · 1학기 최종 관통 프로젝트 (자율 주�
 | F1305 | 서비스 배포 | 선택 | 완료 | <https://finsiren.netlify.app/> ([11. 배포](#11-배포)) |
 | NF1301 | Git 활용 | 필수 | 완료 | 브랜치·커밋 원칙 수립, MR 기반 병합 |
 | NF1302 | API Key 관리 | 필수 | 완료 | 키는 백엔드 `.env`에만 보관하고 Git에서 제외 |
-| NF1303 | 데이터 500개 이상 | 필수 | 완료 | 스미싱 여부를 표시한 문자 15,964건을 `loaddata`로 적재할 수 있는 fixture로 포함 |
+| NF1303 | 데이터 500개 이상 | 필수 | 완료 | 스미싱 여부를 표시한 문자 15,964건을 fixture로 포함하고 문자 분석의 유사 사례 검색에 사용 |
 | NF1304 | 페이지 다양성 | 필수 | 완료 | 화면 경로 13개 구현, 커뮤니티 예시 데이터를 fixture로 포함 |
 
 ### 기획 대비 구현
@@ -54,7 +54,7 @@ SSAFY 16기 서울 6반 11조 · 1학기 최종 관통 프로젝트 (자율 주�
 | 기능 | 상태 | 비고 |
 | --- | --- | --- |
 | 회원가입, 로그인, 로그아웃 | 완료 | JWT 발급과 자동 재발급, 로그아웃 시 Refresh Token 무효화 |
-| 문자 해독, 위험도 판정 | 완료 | 규칙, LLM 결합 |
+| 문자 해독, 위험도 판정 | 완료 | 규칙, 유사 문자 사례 검색, LLM 결합 |
 | 링크 위험 검사 | 완료 | 단축 URL·IP 주소 규칙과 Safe Browsing |
 | 후속 질문, 대화 기록 | 완료 | 분석 맥락 유지, 본인 대화만 조회·삭제 |
 | 채팅·대화 모드 | 완료 | 대화 모드는 말로 묻고 음성으로 답변 |
@@ -70,15 +70,17 @@ SSAFY 16기 서울 6반 11조 · 1학기 최종 관통 프로젝트 (자율 주�
 | 백엔드 | Python, Django 5.2, Django REST Framework, Simple JWT, Pydantic |
 | 프론트엔드 | Vue 3, Vite, Vue Router, Pinia, Axios |
 | 데이터베이스 | SQLite(로컬 기본값), Neon PostgreSQL(`DATABASE_URL` 설정 시) |
-| AI·외부 API | SSAFY GMS(LLM, TTS, STT), Google Safe Browsing v4, Web Speech API |
+| AI·외부 API | SSAFY GMS(LLM, TTS), Google Safe Browsing v4, Web Speech API(음성 인식) |
 
 ```mermaid
 flowchart LR
     U[사용자] --> V[Vue 3 SPA]
+    V -->|음성 인식| W[브라우저 Web Speech API]
     V -->|REST API, JWT| D[Django REST Framework]
     D --> DB[(SQLite / Neon PostgreSQL)]
     D --> A[ai 모듈]
-    A --> G[GMS: LLM, TTS, STT]
+    F[(스미싱 문자 fixture)] -->|유사 사례 검색| A
+    A --> G[GMS: LLM, TTS]
     A --> S[Google Safe Browsing]
 ```
 
@@ -86,7 +88,7 @@ flowchart LR
 13-pjt/
 ├─ backend/
 │  ├─ accounts/      회원, JWT 인증
-│  ├─ ai/            위험 규칙, 링크 검사, LLM, 음성
+│  ├─ ai/            위험 규칙, 유사 사례 검색, 링크 검사, LLM, 음성
 │  ├─ community/     게시글, 댓글, 공감
 │  ├─ finsiren/      모델, 대화, 추천, 마스킹, 정보 조회, 적재 명령
 │  └─ config/        Django 설정
@@ -97,7 +99,7 @@ flowchart LR
 │  ├─ stores/        인증, 대화 상태
 │  ├─ utils/         문장 나누기, 비밀번호 조건
 │  └─ views/         페이지
-└─ docs/             기획서, 간트차트, API 명세, Git 규칙, 실행 화면(images/)
+└─ docs/             기획서, 간트차트, Git 규칙, 실행 화면(images/)
 ```
 
 ## 4. 데이터베이스 모델링 (ERD)
@@ -226,7 +228,7 @@ erDiagram
 
    $$w_{t,d} = (1 + \ln tf_{t,d}) \times \left(\ln\frac{1 + N}{1 + df_t} + 1\right)$$
 
-4. **후보 필터**: 유형 제목의 단어나 키워드가 문자에 실제로 있는 유형만 남깁니다. `사칭`, `링크`, `확인`처럼 흔한 단어는 근거로 쓰지 않습니다.
+4. **후보 필터**: 유형 제목의 단어나 키워드가 문자에 실제로 있는 유형만 남깁니다. `사칭`, `링크`, `확인`처럼 흔한 단어는 근거로 쓰지 않습니다. 현재 `fraud.json`에는 키워드가 없어 제목의 단어로 판단하며, 키워드는 관리자 화면에서 추가할 수 있습니다.
 5. **순위 결정**: 문자와 각 문서의 코사인 유사도를 계산해, 0.08 이상이면서 1위 점수의 55% 이상인 유형을 최대 3개 저장합니다.
 6. **대체 추천**: 일치하는 후보가 없고 LLM이 등록된 유형을 골랐다면 그 유형을 추천합니다.
 
@@ -240,7 +242,8 @@ erDiagram
 flowchart TD
     A[문자 입력] --> B[개인정보 마스킹]
     B --> C[규칙 점수 계산과 링크 검사]
-    C --> D[LLM 판정과 쉬운 설명]
+    C --> R[유사 문자 사례 검색]
+    R --> D[LLM 판정과 쉬운 설명]
     D --> E[점수 결합과 보정]
     E --> F[위험도, 근거, 행동 안내]
     F --> G[사기 유형 추천]
@@ -251,14 +254,24 @@ flowchart TD
 | 단어 신호 | 기관명, 긴급 표현, 인증 관련 표현. 합계 최대 30점 |
 | 행동 신호 | 송금, 앱 설치, 민감정보 입력, 문자 속 번호로 전화 유도, 링크. 건당 20~30점 |
 | 조합·정상 신호 | 기관명, 긴급 표현, 링크, 민감정보 요구가 겹치면 가산. 공식 경로 안내 등은 감점 |
-| 최종 점수 | 스미싱을 놓치지 않도록 규칙 점수와 LLM 점수 중 큰 값 사용 |
+| 유사 사례 | 스미싱 문자와 많이 비슷하고 일반 문자와는 차이가 나면 15점 또는 22점 가산 |
+| 최종 점수 | 스미싱을 놓치지 않도록 규칙·유사 사례를 합한 점수와 LLM 점수 중 큰 값 사용 |
 
 - **등급**: 0~29점 위험 낮음, 30~69점 주의, 70점 이상 위험. 판단할 정보가 부족하면 점수를 표시하지 않습니다.
 - **과잉 판정 방지**: 위험한 행동을 유도한 근거가 없으면 LLM 점수가 높아도 '위험'으로 올리지 않습니다.
 - **확정 위협**: Safe Browsing에서 위협이 확인되면 100점으로 처리합니다.
-- **장애 대응**: LLM 호출이 실패하거나 응답 형식이 맞지 않으면 규칙 기반 결과를 보여 줍니다.
+- **장애 대응**: LLM 호출이 실패하거나 응답 형식이 맞지 않으면 규칙과 유사 사례 기반 결과를 보여 줍니다.
 
 판정은 참고용이며, '위험 낮음'이 안전을 보장하지는 않습니다.
+
+### 유사 문자 사례 검색
+
+스미싱 여부가 표시된 문자 데이터에서 입력 문자와 표현이 비슷한 사례를 찾아 판정 근거로 씁니다. 모델을 학습시키는 방식이 아니라 분석할 때마다 검색하며, [references.py](backend/ai/references.py)에 구현했습니다.
+
+1. **색인**: `smishing_samples.json`을 처음 검색할 때 읽어 메모리에 색인합니다. 링크, 숫자, 공백을 뺀 글자를 3-gram으로 나누고, 표현이 같은 문자를 합쳐 15,964건 중 13,663건을 색인합니다.
+2. **검색**: 겹치는 3-gram이 5개 이상이고 유사도가 0.34 이상인 사례 중, 스미싱과 일반 문자에서 가장 높은 유사도를 하나씩 구합니다.
+3. **점수 반영**: 스미싱 유사도가 0.46 이상이고 일반 문자보다 0.10 이상 높으면 15점, 0.65 이상이면 22점을 더합니다.
+4. **LLM 전달**: 출처, 라벨, 유사도만 전달합니다. 사례 원문은 보내지 않습니다.
 
 ### 후속 질문
 
@@ -303,10 +316,9 @@ flowchart TD
 
 | 용도 | 기본 설정 모델 | 적용 방식 |
 | --- | --- | --- |
-| 문자 해독과 위험도 판정 | `gpt-6.1-sol` | JSON 응답을 Pydantic으로 검증한 뒤 규칙 점수와 결합 |
+| 문자 해독과 위험도 판정 | `gpt-6.1-sol` | 규칙 점수와 유사 사례의 라벨·유사도를 함께 전달하고, JSON 응답을 Pydantic으로 검증한 뒤 점수 결합 |
 | 후속 질문 답변 | `gpt-6.1-sol` | 이전 분석, 대화 이력, 검색한 자료를 근거로 답변 |
 | 답변 읽어주기 | `gpt-4o-mini-tts` | 또렷하고 친근한 한국어 말투 지정 |
-| 음성 전사 | `whisper-1` | 서버 API만 구현, 화면 미연동 |
 
 모든 모델은 GMS를 통해 호출하며 환경변수로 바꿀 수 있습니다.
 
@@ -319,7 +331,7 @@ flowchart TD
 
 ## 8. API와 RESTful 설계
 
-기본 경로는 `/api/v1/finsiren/`입니다. 요청과 응답 예시는 [API 명세서](docs/FinSiren_API_명세서.md)에, 마이페이지 연동 방법은 [연동 가이드](docs/마이페이지_API_연동가이드.md)에 있습니다.
+기본 경로는 `/api/v1/finsiren/`입니다.
 
 | 구분 | Method | 경로 | 인증 |
 | --- | --- | --- | --- |
@@ -332,7 +344,7 @@ flowchart TD
 | 대화 | POST | `chat/sessions/{id}/messages/` | 소유자 |
 | 대화 | POST | `chat/sessions/{id}/recommendations/{id}/click/` | 소유자 |
 | 대화 | PATCH | `conversations/{id}/` | 소유자 |
-| 음성 | POST | `voice/stt/`, `voice/tts/` | 필요 |
+| 음성 | POST | `voice/tts/` | 필요 |
 | 정보 | GET | `faq/`, `fraud/`, `finance/`와 각 `{id}/` | |
 | 커뮤니티 | GET, POST | `community/posts/` | 필요 |
 | 커뮤니티 | GET, PATCH, DELETE | `community/posts/{id}/` | 수정·삭제는 작성자 |
@@ -347,13 +359,27 @@ flowchart TD
 
 ## 9. 데이터
 
+### 구성과 출처
+
 | 데이터 | 건수 | 출처 |
 | --- | --- | --- |
-| 사기 유형 (`fraud.json`) | 10 | 안랩, 금융감독원, 금융위원회, 한국인터넷진흥원 자료 |
+| 사기 유형 ([fraud.json](backend/finsiren/fixtures/fraud.json)) | 10 | 안랩, 금융감독원, 금융위원회, 한국인터넷진흥원 자료 |
 | 사기 문자 예시 | 10 | `fraud.json` 본문에서 추출 |
-| FAQ (`faq.json`) | 11 | 팀에서 직접 작성 |
+| FAQ ([faq.json](backend/finsiren/fixtures/faq.json)) | 11 | 팀에서 직접 작성 |
 | 스미싱·일반 문자 ([smishing_samples.json](backend/finsiren/fixtures/smishing_samples.json)) | 15,964 (스미싱 7,748, 일반 8,216) | Hugging Face [meal-bbang/Korean_message](https://huggingface.co/datasets/meal-bbang/Korean_message) 15,860건, AI Hub [모바일 스미싱·피싱 탐지용 합성 데이터셋](https://aihub.or.kr/aihubdata/data/view.do?aihubDataSe=extrldata&dataSetSn=71983) 104건 (CC BY-NC 4.0) |
 | 커뮤니티 예시 ([community.json](backend/community/fixture/community.json)) | 게시글 20, 댓글 56, 공감 97, 계정 10 | 시연용으로 생성한 가상 데이터 |
+
+### 사용하는 곳
+
+| 데이터 | 서비스에서 쓰는 곳 | 읽는 위치 |
+| --- | --- | --- |
+| 스미싱·일반 문자 | 문자 분석의 유사 사례 검색 | fixture 파일을 직접 읽음 |
+| 사기 유형 | 사기 유형 화면, 추천, LLM의 유형 분류, 후속 질문 근거 | DB `scam_types` |
+| 사기 문자 예시 | 추천에서 비교할 문서 | DB `scam_samples` |
+| FAQ | FAQ 화면, 후속 질문 근거 | DB `faqs` |
+| 커뮤니티 예시 | 커뮤니티 화면 시연 | DB `users`, `posts`, `comments`, `post_likes` |
+
+스미싱·일반 문자는 `loaddata`로 `smishing_samples` 테이블에도 적재할 수 있습니다. 문자 분석은 이 테이블을 조회하지 않으므로 적재하지 않아도 동작합니다. 금융 정보 API(`finance/`)는 구현되어 있지만 제공하는 초기 데이터는 없습니다.
 
 ## 10. 실행 방법
 
@@ -366,7 +392,7 @@ Python 3.11과 Node.js 24 LTS(24.12 이상)를 기준으로 합니다.
 | 변수 | 필요 여부 | 설명 |
 | --- | --- | --- |
 | `DJANGO_SECRET_KEY` | 필수 | Django 비밀 키. 비어 있으면 서버가 실행되지 않음 |
-| `GMS_KEY` | AI·음성 사용 시 | 없으면 분석은 규칙 기반으로 동작하고 서버 음성은 사용 불가 |
+| `GMS_KEY` | AI·음성 사용 시 | 없으면 분석은 규칙과 유사 사례 검색으로 동작하고 서버 음성은 사용 불가 |
 | `SAFE_BROWSING_API_KEY` | 선택 | 없으면 링크의 위협 조회 결과를 '알 수 없음'으로 처리 |
 | `DATABASE_URL` | 선택 | 비워 두면 로컬 SQLite 사용 |
 
@@ -384,9 +410,9 @@ source venv/Scripts/activate   # Windows Git Bash. macOS·Linux는 source venv/b
 pip install -r requirements.txt
 
 python backend/manage.py migrate
-python backend/manage.py import_faq
-python backend/manage.py import_fraud
-python backend/manage.py loaddata smishing_samples
+python backend/manage.py import_faq backend/finsiren/fixtures/faq.json
+python backend/manage.py import_fraud backend/finsiren/fixtures/fraud.json
+python backend/manage.py loaddata smishing_samples   # 선택: 데이터를 DB에서도 확인할 때
 python backend/manage.py loaddata backend/community/fixture/community.json   # 선택: 커뮤니티 예시 데이터
 python backend/manage.py runserver
 ```
@@ -400,16 +426,6 @@ cd frontend
 npm ci
 npm run dev
 ```
-
-macOS·Linux에서는 설치와 데이터 적재를 마친 뒤 `./start-dev.sh`로 두 서버를 함께 실행할 수 있습니다.
-
-### 4) 테스트
-
-```bash
-python backend/manage.py test finsiren ai community accounts
-```
-
-분석 규칙, 추천, 데이터 적재, 대화 권한, 커뮤니티 API, 회원정보 수정과 탈퇴 등을 확인하는 테스트 53개가 있습니다.
 
 ## 11. 배포
 
@@ -477,8 +493,6 @@ python backend/manage.py test finsiren ai community accounts
 
 - [프로젝트 기획서](docs/서울6반_11조_FinSiren.docx): 요구사항, 벤치마킹, ERD, 유스케이스, 화면 설계
 - [간트차트](docs/서울6반_11조_간트차트.xlsx)
-- [API 명세서](docs/FinSiren_API_명세서.md)
-- [마이페이지 API 연동 가이드](docs/마이페이지_API_연동가이드.md)
 - [실행 화면](docs/images)
 - [Git 협업 규칙](docs/commit_rule.md)
 - 발표 자료: edu.ssafy.com에 별도 제출
