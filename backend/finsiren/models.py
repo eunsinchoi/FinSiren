@@ -106,6 +106,14 @@ class ScamSample(models.Model):
         db_table = "scam_samples"
 
 
+class SmishingSample(models.Model):
+    content = models.TextField()
+    is_smishing = models.BooleanField()
+
+    class Meta:
+        db_table = "smishing_samples"
+
+
 class Analysis(models.Model):
     message = models.OneToOneField(Message, related_name="result", on_delete=models.CASCADE)
     scam_type = models.ForeignKey(Fraud, null=True, blank=True, on_delete=models.SET_NULL)
