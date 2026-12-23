@@ -469,6 +469,10 @@ python backend/manage.py test finsiren ai community accounts
 | --- | --- |
 | <img src="docs/images/17-easy-mode.png" alt="큰 글씨 모드" width="400"> | <img src="docs/images/18-mobile-analysis.png" alt="모바일 화면" width="220"> |
 
+### GitLab 커밋 내역 (NF1301)
+
+<img src="docs/images/00-commit_history.png" alt="GitLab 커밋 내역" width="800">
+
 ## 13. 산출물
 
 - [프로젝트 기획서](docs/서울6반_11조_FinSiren.docx): 요구사항, 벤치마킹, ERD, 유스케이스, 화면 설계
