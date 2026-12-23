@@ -725,7 +725,11 @@ AI 처리는 Django 프로세스 안에서 Python 함수를 직접 호출한다.
 | STT·TTS | `ai/speech.py`의 `transcribe`, `synthesize` |
 | GMS·참고 데이터 준비 확인 | `python backend/manage.py check_ai` |
 
-준비 확인 명령은 `status`, `model_loaded`, `rules_available`, `datasets`를 JSON으로 출력한다. GMS 또는 참고 데이터가 준비되지 않으면 명령이 종료 코드 1을 반환한다. GMS 장애 시 채팅은 기존 규칙 기반 대체 답변을 사용한다.
+준비 확인 명령은 `status`, `model_loaded`, `rules_available`, `datasets`를 JSON으로 출력한다.
+문자 분석의 사례 검색 원본은 `backend/finsiren/fixtures/smishing_samples.json`이다. 각 항목의 `fields.content`와 Boolean `fields.is_smishing`을 사용한다. true는 malicious, false는 benign 라벨로 처리한다. GMS에 전달하는 similar_cases는 source·label·similarity 형식을 유지하고 source는 smishing_samples.json이다. 검색 결과가 있으면 응답 sources에 `{"title": "smishing_samples.json", "url": null}`을 포함한다.
+
+datasets는 `{"smishing_samples.json": 인덱싱건수}` 형식이다. 동일 라벨의 중복 문구는 정규화 후 한 번만 인덱싱하므로 파일 항목 수와 인덱싱 건수는 다를 수 있다.
+ GMS 또는 참고 데이터가 준비되지 않으면 명령이 종료 코드 1을 반환한다. GMS 장애 시 채팅은 기존 규칙 기반 대체 답변을 사용한다.
 
 ## 5. 챗봇 응답 필드 정의
 
@@ -746,7 +750,7 @@ AI 처리는 Django 프로세스 안에서 Python 함수를 직접 호출한다.
 | risk_factors | Array[String] | 위험 판단 근거 |
 | url_results | Array[Object] | URL 검사 결과 (url, status). 단축 여부와 위협 유형을 함께 반환할 수 있다. |
 | scam_type, scam_type_id | String / Integer / Null | 분류한 사기 유형 코드와 금융사기 상세 API-015용 ID. 등록된 유형에 해당하지 않으면 둘 다 null |
-| sources | Array[Object] | 참고 자료(title, url). 로컬 합성 자료의 url은 null |
+| sources | Array[Object] | 참고 자료(title, url). smishing_samples.json 사례 자료의 url은 null |
 
 의도 값: `smishing_analysis`, `finance_explanation`, `fraud_response`, `general_question`, `out_of_scope`. 위험 수준은 high(위험), medium(주의), low(뚜렷한 위험 미탐지), unknown(판단 불가)로 구분한다. low는 안전을 보장하지 않으며 confidence는 실제 사기 발생 확률이 아니다. URL status는 `threat_found`, `no_threat_found`, `unknown`으로 구분한다. Safe Browsing 키가 없거나 조회에 실패하면 URL 상태는 `unknown`이다. 목록에서 위협이 확인되면 `high` 및 100점으로 확정한다. 조회 결과가 비어 있어도 안전을 보장하지 않는다.
 
