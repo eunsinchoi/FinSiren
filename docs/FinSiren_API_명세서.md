@@ -33,7 +33,6 @@
 | API-007 | 챗봇 | GET | `/api/v1/finsiren/chat/sessions/{id}/` | 대화 상세 및 메시지 조회 | 필요 (Bearer Access Token, 대화 소유자) | 높음 |
 | API-008 | 챗봇 | DELETE | `/api/v1/finsiren/chat/sessions/{id}/` | 대화 및 관련 메시지 삭제 | 필요 (Bearer Access Token, 대화 소유자) | 보통 |
 | API-009 | 챗봇 | POST | `/api/v1/finsiren/chat/sessions/{id}/messages/` | 금융 문자 해석, 스미싱 위험 분석 및 챗봇 응답 생성 | 필요 (Bearer Access Token, 대화 소유자) | 높음 |
-| API-010 | 음성 처리 | POST | `/api/v1/finsiren/voice/stt/` | 음성 데이터를 텍스트로 변환 | 필요 (Bearer Access Token) | 높음 |
 | API-011 | 음성 처리 | POST | `/api/v1/finsiren/voice/tts/` | 챗봇 답변을 음성으로 변환 | 필요 (Bearer Access Token) | 높음 |
 | API-012 | FAQ | GET | `/api/v1/finsiren/faq/` | FAQ 목록 및 검색 | 불필요 | 보통 |
 | API-013 | FAQ | GET | `/api/v1/finsiren/faq/{id}/` | FAQ 상세 답변 조회 | 불필요 | 보통 |
@@ -46,7 +45,7 @@
 
 ## 3. 서비스 API 상세 명세
 
-인증이 필요한 서비스 요청은 `Authorization: Bearer <access_token>` 헤더를 사용한다. `{id}`는 정수형 경로 변수이며, GET 요청은 본문을 사용하지 않는다. DELETE는 회원 탈퇴 API-035의 confirm JSON을 제외하면 본문을 사용하지 않는다. POST의 JSON 필드는 별도 표기하지 않는 한 필수이며, 대화 제목, 답변 모드, 메시지 입력 방식, STT 언어, TTS 언어 및 속도는 선택 항목이다. 응답 예시는 실제 호출 결과가 아닌 설계용 예시이다.
+인증이 필요한 서비스 요청은 `Authorization: Bearer <access_token>` 헤더를 사용한다. `{id}`는 정수형 경로 변수이며, GET 요청은 본문을 사용하지 않는다. DELETE는 회원 탈퇴 API-035의 confirm JSON을 제외하면 본문을 사용하지 않는다. POST의 JSON 필드는 별도 표기하지 않는 한 필수이며, 대화 제목, 답변 모드, 메시지 입력 방식, TTS 언어 및 속도는 선택 항목이다. 응답 예시는 실제 호출 결과가 아닌 설계용 예시이다.
 
 ### 회원관리
 
@@ -454,7 +453,7 @@ API-019 GET은 로그인 사용자 요약을 조회하므로 Access Token으로 
 }
 ```
 
-`request_type`은 분석과 질문을 구분한다. 음성 입력은 전사된 텍스트를 `message`로, 입력 방식은 `input_mode: "VOICE"`로 보낸다. `AUTO`의 음성 입력은 질문으로 처리한다. 음성으로 받은 문자 원문을 분석하려면 `request_type: "ANALYZE"`를 명시한다. 후속 질문에는 새 분석을 저장하지 않으며 `analysis`는 `null`이다.
+`request_type`은 분석과 질문을 구분한다. 음성 입력은 브라우저에서 인식한 텍스트를 `message`로, 입력 방식은 `input_mode: "VOICE"`로 보낸다. `AUTO`의 음성 입력은 질문으로 처리한다. 음성으로 받은 문자 원문을 분석하려면 `request_type: "ANALYZE"`를 명시한다. 후속 질문에는 새 분석을 저장하지 않으며 `analysis`는 `null`이다.
 
 ---
 
@@ -477,30 +476,6 @@ API-009 응답과 API-007의 저장된 사용자 메시지 분석에 `recommenda
 ---
 
 ### 음성 처리
-
-#### API-010. 음성 데이터를 텍스트로 변환
-
-| 항목 | 내용 |
-| --- | --- |
-| Method | POST |
-| Endpoint | `/api/v1/finsiren/voice/stt/` |
-| 설명 | 음성 데이터를 텍스트로 변환 |
-| Request | audio: File (필수), language: String (선택, 기본 ko) |
-| Response | JSON (아래 예시 참조) |
-| Status Code | 200 OK |
-| 인증 필요 여부 | 필요 (Bearer Access Token) |
-| Request Content-Type | multipart/form-data |
-
-**Response 예시**
-
-```json
-{
-  "text": "이 문자가 스미싱인지 알려주세요.",
-  "language": "ko"
-}
-```
-
----
 
 #### API-011. 챗봇 답변을 음성으로 변환
 
@@ -722,7 +697,7 @@ AI 처리는 Django 프로세스 안에서 Python 함수를 직접 호출한다.
 | 문자 분석과 후속 답변 | `ai/service.py`의 `chat_response`, `ai/chatbot.py` |
 | 규칙 기반 스미싱 분석 | `ai/chatbot.py`의 `analyze` |
 | GMS LLM 연결 | `ai/llm.py` |
-| STT·TTS | `ai/speech.py`의 `transcribe`, `synthesize` |
+| TTS | `ai/speech.py`의 `synthesize` |
 | GMS·참고 데이터 준비 확인 | `python backend/manage.py check_ai` |
 
 준비 확인 명령은 `status`, `model_loaded`, `rules_available`, `datasets`를 JSON으로 출력한다.
@@ -767,19 +742,19 @@ datasets는 `{"smishing_samples.json": 인덱싱건수}` 형식이다. 동일 �
 
 ## 7. API 호출 흐름
 
-AI 요청은 Vue → Django REST Framework → AI 서비스 모듈 → GMS로 처리한다. Django는 인증, 대화 기록, AI 입력 검증과 GMS 호출을 관리한다. `ai/llm.py`는 GMS의 `POST /responses`로 분석과 답변 생성을 요청한다. STT·TTS는 `ai/speech.py`에서 GMS 음성 모델을 호출한다. Safe Browsing도 Django 프로세스에서 실행한다.
+AI 요청은 Vue → Django REST Framework → AI 서비스 모듈 → GMS로 처리한다. Django는 인증, 대화 기록, AI 입력 검증과 GMS 호출을 관리한다. `ai/llm.py`는 GMS의 `POST /responses`로 분석과 답변 생성을 요청한다. TTS는 `ai/speech.py`에서 GMS 음성 모델을 호출한다. Safe Browsing도 Django 프로세스에서 실행한다.
 
 ```mermaid
 flowchart TD
     U[사용자 / Vue.js] --> D[Django REST Framework]
     D --> DB[(Database)]
     D --> F[AI 서비스 모듈]
-    F --> M[스미싱 분류 / LLM / STT / TTS]
+    F --> M[스미싱 분류 / LLM / TTS]
     F --> G[Safe Browsing API]
     D --> E[금융감독원 API]
 ```
 
-음성 모드에서는 API-010(STT)으로 변환한 결과를 API-009에 전달한다. 텍스트 입력은 API-009로 바로 보낸다. 분석과 후속 질문은 `request_type`으로 구분한다. 답변 모드가 `VOICE`이면 Vue가 Django의 API-011에 합성을 요청하고 반환된 MP3를 재생한다.
+음성 모드에서는 브라우저의 Web Speech API로 인식한 텍스트를 API-009에 전달한다. 텍스트 입력은 API-009로 바로 보낸다. 분석과 후속 질문은 `request_type`으로 구분한다. 답변 모드가 `VOICE`이면 Vue가 Django의 API-011에 합성을 요청하고 반환된 MP3를 재생한다.
 
 ## 8. 공통 오류 응답
 
@@ -822,7 +797,7 @@ flowchart TD
 
 - 서비스 API는 Django에서 제공하며 AI 기능은 같은 프로세스의 서비스 모듈에서 실행한다.
 - 원본 기획서의 로그인, 회원가입, 챗봇, FAQ, 금융사기 정보, 추가 금융정보 기능을 반영한다.
-- 1차 구현은 GMS 텍스트 모델·Whisper-1·GPT-4o mini TTS를 사용한다. 별도 스미싱 분류 모델 학습·평가와 AI 서비스 모듈의 추론 함수 연결은 일정에 여유가 있을 때 진행한다.
+- 1차 구현은 GMS 텍스트 모델과 GPT-4o mini TTS를 사용하고, 음성 인식은 브라우저의 Web Speech API를 사용한다. 별도 스미싱 분류 모델 학습·평가와 AI 서비스 모듈의 추론 함수 연결은 일정에 여유가 있을 때 진행한다.
 - 본 명세는 구현 전 설계 문서이며 API 호출 테스트 및 성능 검증은 수행하지 않았다.
 
 

@@ -4,7 +4,6 @@ from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import resolve
 from rest_framework.test import APITestCase
 
@@ -232,9 +231,6 @@ class ContractTests(APITestCase):
 
     def test_voice(self):
         self.client.force_authenticate(User.objects.create_user("speaker"))
-        with patch("ai.speech.transcribe", return_value="안녕"):
-            audio = SimpleUploadedFile("sample.wav", b"sample", "audio/wav")
-            self.assertEqual(self.client.post(BASE + "voice/stt/", {"audio": audio}).json()["language"], "ko")
         with patch("ai.speech.synthesize", return_value=b"ID3"):
             response = self.client.post(BASE + "voice/tts/", {"text": "안녕"}, format="json", HTTP_ACCEPT="audio/mpeg")
             self.assertEqual(response["Content-Type"], "audio/mpeg")
@@ -246,14 +242,6 @@ class ContractTests(APITestCase):
         self.client.force_authenticate(User.objects.create_user("gateway-speaker"))
         result = post.return_value
         result.status_code = 200
-        result.json.return_value = {"text": "테스트"}
-        stt = self.client.post(BASE + "voice/stt/", {
-            "audio": SimpleUploadedFile("a.wav", b"sample", "audio/wav"),
-        })
-        self.assertEqual(stt.status_code, 200)
-        self.assertEqual(stt.json(), {"text": "테스트", "language": "ko"})
-        self.assertEqual(post.call_args.args[0], "https://gms.invalid/v1/audio/transcriptions")
-        self.assertEqual(post.call_args.kwargs["files"]["file"][0], "a.wav")
         result.content = b"ID3"
         result.headers = {"Content-Type": "audio/mpeg"}
         tts = self.client.post(BASE + "voice/tts/", {"text": "테스트"}, format="json")
@@ -290,7 +278,4 @@ class ContractTests(APITestCase):
         self.assertEqual(self.client.post(
             BASE + "voice/tts/", {"text": "테스트", "speed": 9}, format="json",
         ).status_code, 400)
-        self.assertEqual(self.client.post(
-            BASE + "voice/stt/", {"audio": SimpleUploadedFile("big.wav", b"x" * (25 * 1024**2 + 1))},
-        ).status_code, 413)
         post.assert_not_called()
