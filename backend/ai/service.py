@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, ValidationError
 from finsiren.errors import ServiceError
 
 from . import chatbot, llm
-from .references import KOREAN, SYNTHETIC, reference_index
+from .references import SMISHING_SOURCE, reference_index
 
 
 class Turn(BaseModel):
@@ -43,7 +43,7 @@ def chat_response(data):
 def health_status():
     gms = llm.ready()
     counts = reference_index().counts
-    sources = {name: counts[name] for name in (SYNTHETIC, KOREAN)}
+    sources = {SMISHING_SOURCE: counts[SMISHING_SOURCE]}
     return {
         "status": "healthy" if gms and all(sources.values()) else "degraded",
         "model_loaded": gms, "rules_available": True, "datasets": sources,

@@ -1,5 +1,8 @@
 import json
 import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -10,7 +13,7 @@ import requests
 from finsiren.errors import ServiceError
 
 from .service import chat_response, health_status
-from .references import KOREAN, SYNTHETIC, reference_index
+from .references import SMISHING_SOURCE, reference_index
 from .risk_rules import evaluate
 from .url_safety import check_links, extract_links
 
@@ -28,20 +31,20 @@ class ChatPipelineTests(TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         root = Path(directory.name)
-        (root / "incidents").mkdir()
-        (root / "incidents" / "sample.json").write_text(json.dumps({
-            "case_type": "malicious", "message_samples_used": [{"text": self.sample}],
-        }), encoding="utf-8")
-        csv = root / "messages.csv"
-        csv.write_text(
-            "content,class\n" + self.sample + ",2\n다른 예시 문자입니다,3\n",
-            encoding="utf-8",
-        )
+        self.fixture_path = root / SMISHING_SOURCE
+        self.fixture_path.write_text(json.dumps([
+            {"model": "finsiren.smishingsample", "pk": 1,
+             "fields": {"content": self.sample, "is_smishing": True}},
+            {"model": "finsiren.smishingsample", "pk": 2,
+             "fields": {"content": "다른 예시 문자입니다", "is_smishing": False}},
+        ]), encoding="utf-8")
+        fixture_patch = patch("ai.references.SMISHING_SAMPLES_PATH", self.fixture_path)
+        fixture_patch.start()
+        self.addCleanup(fixture_patch.stop)
         env = patch.dict(os.environ, {
             "GMS_KEY": "test-gateway-key",
             "GMS_BASE_URL": "https://gms.invalid/v1", "GMS_LLM_MODEL": "gpt-test",
             "SAFE_BROWSING_API_KEY": "",
-            "SMISHING_SYNTHETIC_DIR": str(root), "SMISHING_KOREAN_CSV": str(csv),
         })
         env.start()
         self.addCleanup(env.stop)
@@ -85,7 +88,8 @@ class ChatPipelineTests(TestCase):
         self.assertEqual(request["url_results"][0]["status"], "unknown")
         self.assertEqual(request["scam_type_codes"], ["scam-1"])
         cases = request["similar_cases"]
-        self.assertEqual({item["source"] for item in cases}, {SYNTHETIC, KOREAN})
+        self.assertEqual({item["source"] for item in cases}, {SMISHING_SOURCE})
+        self.assertEqual(response["sources"], [{"title": SMISHING_SOURCE, "url": None}])
         self.assertTrue(all(set(item) == {"source", "label", "similarity"} for item in cases))
 
     @patch("ai.llm.requests.post", side_effect=requests.Timeout)
@@ -97,15 +101,15 @@ class ChatPipelineTests(TestCase):
         ready = health_status()
         self.assertEqual(ready["status"], "degraded")
         self.assertTrue(ready["rules_available"])
-        self.assertEqual(ready["datasets"], {SYNTHETIC: 1, KOREAN: 1})
+        self.assertEqual(ready["datasets"], {SMISHING_SOURCE: 2})
 
     @patch("ai.llm.requests.post", side_effect=requests.Timeout)
-    def test_interrupted_smishing_attempt_counts_toward_smishing_score(self, post):
+    def test_fixture_smishing_label_counts_toward_smishing_score(self, post):
         message = "긴급 안내입니다. 개인정보를 입력하세요."
-        path = Path(os.environ["SMISHING_SYNTHETIC_DIR"]) / "incidents" / "sample.json"
-        path.write_text(json.dumps({
-            "case_type": "benign_lookalike", "message_samples_used": [{"text": message}],
-        }), encoding="utf-8")
+        self.fixture_path.write_text(json.dumps([{
+            "model": "finsiren.smishingsample", "pk": 1,
+            "fields": {"content": message, "is_smishing": True},
+        }]), encoding="utf-8")
         baseline = evaluate(message).score
 
         result = chat_response({"message": message, "history": [], "request_type": "ANALYZE"})
@@ -281,3 +285,75 @@ class RiskRuleTests(TestCase):
         self.assertEqual(check_links(links)[0]["status"], "no_threat_found")
         post.side_effect = requests.Timeout
         self.assertEqual(check_links(links)[0]["status"], "unknown")
+
+
+class ReferenceFixtureTests(TestCase):
+    def setUp(self):
+        reference_index.cache_clear()
+        self.addCleanup(reference_index.cache_clear)
+
+    def test_fixture_boolean_labels_are_searched_and_duplicates_are_removed(self):
+        smishing = "은행 긴급 안내입니다. 개인정보를 입력하세요."
+        benign = "주문하신 택배가 오늘 배송 예정입니다."
+        with TemporaryDirectory() as folder:
+            fixture = Path(folder) / SMISHING_SOURCE
+            fixture.write_text(json.dumps([
+                {"model": "finsiren.smishingsample", "fields": {"content": smishing, "is_smishing": True}},
+                {"model": "finsiren.smishingsample", "fields": {"content": benign, "is_smishing": False}},
+                {"model": "finsiren.smishingsample", "fields": {"content": smishing, "is_smishing": True}},
+            ]), encoding="utf-8")
+            with patch("ai.references.SMISHING_SAMPLES_PATH", fixture):
+                index = reference_index()
+                self.assertEqual(index.counts, {SMISHING_SOURCE: 2})
+                self.assertEqual(index.match(smishing)[0]["label"], "malicious")
+                self.assertEqual(index.match(benign)[0]["label"], "benign")
+                self.assertEqual(index.match(smishing)[0]["source"], SMISHING_SOURCE)
+
+    @patch("ai.llm.ready", return_value=True)
+    def test_missing_or_invalid_fixture_marks_readiness_degraded(self, ready):
+        with TemporaryDirectory() as folder:
+            fixture = Path(folder) / SMISHING_SOURCE
+            for value in (None, "{invalid", json.dumps([
+                {"model": "finsiren.smishingsample",
+                 "fields": {"content": "정상 문자인지 확인하세요.", "is_smishing": "false"}},
+            ])):
+                with self.subTest(value=value):
+                    if value is not None:
+                        fixture.write_text(value, encoding="utf-8")
+                    reference_index.cache_clear()
+                    with patch("ai.references.SMISHING_SAMPLES_PATH", fixture), self.assertLogs("ai.references"):
+                        result = health_status()
+                    self.assertEqual(result["status"], "degraded")
+                    self.assertTrue(result["model_loaded"])
+                    self.assertEqual(result["datasets"], {SMISHING_SOURCE: 0})
+
+    def test_bundled_fixture_works_in_deployment_without_data_directory(self):
+        from .references import SMISHING_SAMPLES_PATH
+
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "ai").mkdir()
+            (root / "ai" / "__init__.py").write_text("")
+            shutil.copy2(Path(__file__).with_name("references.py"), root / "ai" / "references.py")
+            fixtures = root / "finsiren" / "fixtures"
+            fixtures.mkdir(parents=True)
+            shutil.copy2(SMISHING_SAMPLES_PATH, fixtures / SMISHING_SOURCE)
+            self.assertFalse((root / "data").exists())
+            program = """
+import json
+from ai.references import SMISHING_SOURCE, SMISHING_SAMPLES_PATH, reference_index
+rows = json.loads(SMISHING_SAMPLES_PATH.read_text())
+index = reference_index()
+assert 0 < index.counts[SMISHING_SOURCE] <= len(rows)
+for expected in (True, False):
+    row = next(row for row in rows if row["fields"]["is_smishing"] is expected)
+    matches = index.match(row["fields"]["content"])
+    label = "malicious" if expected else "benign"
+    assert any(match["label"] == label and match["source"] == SMISHING_SOURCE for match in matches)
+"""
+            result = subprocess.run(
+                [sys.executable, "-c", program], cwd=root,
+                env={**os.environ, "PYTHONPATH": str(root), "PYTHONDONTWRITEBYTECODE": "1"},
+                capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)

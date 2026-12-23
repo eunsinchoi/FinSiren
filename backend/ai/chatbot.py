@@ -5,7 +5,7 @@ from pydantic import AliasChoices, BaseModel, Field, StringConstraints, Validati
 from typing_extensions import Annotated
 
 from . import llm
-from .references import KOREAN, KOREAN_URL, SYNTHETIC, reference_index
+from .references import SMISHING_SOURCE, reference_index
 from .risk_rules import CAUTION, DANGER, evaluate
 from .url_safety import extract_links, redact_urls
 
@@ -82,12 +82,7 @@ def _case_points(matches):
 
 
 def _references(matches):
-    available = {match["source"] for match in matches}
-    return [
-        {"title": title, "url": url}
-        for title, url in ((SYNTHETIC, None), (KOREAN, KOREAN_URL))
-        if title in available
-    ]
+    return [{"title": SMISHING_SOURCE, "url": None}] if matches else []
 
 
 def _risk_level(score):
