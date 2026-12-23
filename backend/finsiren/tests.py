@@ -9,6 +9,7 @@ from django.urls import resolve
 from rest_framework.test import APITestCase
 
 from finsiren.models import Analysis, Fraud, Message
+from accounts.verification import issue_password_verification
 
 BASE = "/api/v1/finsiren/"
 User = get_user_model()
@@ -93,6 +94,7 @@ class ContractTests(APITestCase):
         self.assertEqual(toggled.json()["nickname"], "처음")
         self.assertFalse(toggled.json()["easy_mode"])
 
+        self.client.credentials(HTTP_X_PASSWORD_VERIFICATION=issue_password_verification(user))
         changed = self.client.patch(url, {
             "nickname": "새 이름", "age_group": None, "id": other.pk,
             "username": "changed", "is_staff": True,
@@ -101,7 +103,7 @@ class ContractTests(APITestCase):
         self.assertIsNone(changed.json()["age_group"])
         user.refresh_from_db()
         other.refresh_from_db()
-        self.assertEqual((user.username, user.nickname), ("tester", "새 이름"))
+        self.assertEqual((user.username, user.nickname), ("changed", "새 이름"))
         self.assertFalse(user.is_staff)
         self.assertEqual(other.nickname, "다른 회원")
         invalid = self.client.patch(url, {"age_group": "미정"}, format="json")
