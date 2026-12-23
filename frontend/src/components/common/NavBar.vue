@@ -59,9 +59,10 @@ async function handleLogout() {
     </ScrollRow>
 
     <div class="menu account">
-      <button v-if="auth.isLoggedIn" type="button" class="logout" @click="handleLogout">
-        로그아웃
-      </button>
+      <template v-if="auth.isLoggedIn">
+        <RouterLink :to="{ name: 'mypage' }">마이페이지</RouterLink>
+        <button type="button" class="logout" @click="handleLogout">로그아웃</button>
+      </template>
       <template v-else>
         <RouterLink :to="{ name: 'login' }">로그인</RouterLink>
         <RouterLink :to="{ name: 'signup' }">회원가입</RouterLink>

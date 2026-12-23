@@ -43,6 +43,7 @@ async function handleLogin() {
     @submit="handleLogin"
   >
     <p v-if="route.query.joined">가입이 완료됐어요. 로그인해 주세요.</p>
+    <p v-if="route.query.passwordChanged">비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.</p>
     <label>
       아이디
       <input v-model="username" class="input" autocomplete="username" required />
