@@ -25,7 +25,9 @@
 | API-003 | 회원관리 | POST | `/api/v1/finsiren/accounts/logout/` | Refresh Token 무효화 및 로그아웃 | 필요 (Bearer Access Token) | 높음 |
 | API-004 | 회원관리 | POST | `/api/v1/finsiren/accounts/token/refresh/` | Access Token 재발급 | Refresh Token 필요 | 높음 |
 | API-019 | 회원관리 | GET | `/api/v1/finsiren/accounts/me/` | 내 정보 조회 | 필요 (Bearer Access Token) | 보통 |
-| API-020 | 회원관리 | PATCH | `/api/v1/finsiren/accounts/me/` | 내 정보·쉬운 화면 설정 변경 | 필요 (Bearer Access Token) | 보통 |
+| API-020 | 회원관리 | PATCH | `/api/v1/finsiren/accounts/me/` | 회원정보·비밀번호·쉬운 화면 설정 변경 | 필요 (Bearer Access Token, easy_mode 단독 변경 외 비밀번호 재확인) | 높음 |
+| API-032 | 회원관리 | POST | `/api/v1/finsiren/accounts/password/verify/` | 마이페이지 비밀번호 재확인 | 필요 (Bearer Access Token) | 높음 |
+| API-035 | 회원관리 | DELETE | `/api/v1/finsiren/accounts/me/` | 회원 탈퇴 | 필요 (Bearer Access Token, 비밀번호 재확인) | 높음 |
 | API-005 | 챗봇 | POST | `/api/v1/finsiren/chat/sessions/` | 새로운 대화 세션 생성 | 필요 (Bearer Access Token) | 높음 |
 | API-006 | 챗봇 | GET | `/api/v1/finsiren/chat/sessions/` | 본인의 대화 목록 조회 | 필요 (Bearer Access Token) | 높음 |
 | API-007 | 챗봇 | GET | `/api/v1/finsiren/chat/sessions/{id}/` | 대화 상세 및 메시지 조회 | 필요 (Bearer Access Token, 대화 소유자) | 높음 |
@@ -44,7 +46,7 @@
 
 ## 3. 서비스 API 상세 명세
 
-인증이 필요한 서비스 요청은 `Authorization: Bearer <access_token>` 헤더를 사용한다. `{id}`는 정수형 경로 변수이며, GET 및 DELETE 요청은 본문을 사용하지 않는다. POST의 JSON 필드는 별도 표기하지 않는 한 필수이며, 대화 제목, 답변 모드, 메시지 입력 방식, STT 언어, TTS 언어 및 속도는 선택 항목이다. 응답 예시는 실제 호출 결과가 아닌 설계용 예시이다.
+인증이 필요한 서비스 요청은 `Authorization: Bearer <access_token>` 헤더를 사용한다. `{id}`는 정수형 경로 변수이며, GET 요청은 본문을 사용하지 않는다. DELETE는 회원 탈퇴 API-035의 confirm JSON을 제외하면 본문을 사용하지 않는다. POST의 JSON 필드는 별도 표기하지 않는 한 필수이며, 대화 제목, 답변 모드, 메시지 입력 방식, STT 언어, TTS 언어 및 속도는 선택 항목이다. 응답 예시는 실제 호출 결과가 아닌 설계용 예시이다.
 
 ### 회원관리
 
@@ -207,17 +209,67 @@
 }
 ```
 
-#### API-020. 내 정보·쉬운 화면 설정 변경
+#### API-020. 회원정보·비밀번호·쉬운 화면 설정 변경
 
-인증 후 `PATCH /api/v1/finsiren/accounts/me/`에 바꿀 필드만 보낸다. `nickname`은 1~30자, `age_group`은 가입과 같은 선택값 또는 `null`, `easy_mode`는 불리언이다. 아이디와 회원 권한은 이 요청으로 변경할 수 없다. 연령대만 바꿔도 기존 쉬운 화면 설정을 유지한다.
+인증 후 `PATCH /api/v1/finsiren/accounts/me/`에 변경할 필드만 보낸다. easy_mode만 변경할 때는 Access Token으로 처리한다. 그 외 필드 변경에는 API-032에서 받은 `X-Password-Verification` 헤더가 필요하다.
+
+username은 가입과 같은 형식의 중복되지 않는 아이디, nickname은 1~30자, age_group은 가입과 같은 선택값 또는 null, easy_mode는 Boolean이다. 비밀번호 변경에는 new_password와 new_password_confirm을 함께 보낸다. 연령대만 바꿔도 기존 쉬운 화면 설정을 유지한다. 회원 권한과 id는 이 요청으로 변경할 수 없다.
 
 ```json
 {
-  "easy_mode": false
+  "username": "new-user01",
+  "nickname": "새 닉네임",
+  "age_group": "50대"
 }
 ```
 
-성공하면 `200 OK`와 변경된 내 정보 객체를 반환한다. 잘못된 값은 `400`, 인증 실패는 `401`을 반환한다.
+성공하면 200과 최상위 사용자 필드 및 reauthentication_required를 반환한다.
+
+```json
+{
+  "id": 1,
+  "username": "new-user01",
+  "nickname": "새 닉네임",
+  "age_group": "50대",
+  "easy_mode": true,
+  "reauthentication_required": false
+}
+```
+
+비밀번호 변경 시 reauthentication_required는 true이며 모든 기기의 기존 Access·Refresh Token이 무효화된다. 프론트는 토큰과 로그인 상태를 지우고 재로그인 화면으로 이동한다. 잘못된 값은 400, 인증 실패는 401, 재확인이 없거나 만료된 경우 403을 반환한다.
+
+#### API-032. 마이페이지 비밀번호 재확인
+
+인증 후 `POST /api/v1/finsiren/accounts/password/verify/`에 현재 비밀번호를 보낸다.
+
+```json
+{"password": "현재 비밀번호"}
+```
+
+성공하면 200과 다음 응답을 반환한다.
+
+```json
+{
+  "verification_token": "<재확인 토큰>",
+  "expires_in": 600
+}
+```
+
+회원정보 변경과 탈퇴 요청에는 `Authorization: Bearer <access_token>`과 `X-Password-Verification: <verification_token>`을 함께 보낸다. 틀린 비밀번호는 400과 INVALID_PASSWORD, 재확인 누락·위변조·타인 토큰은 403과 PASSWORD_VERIFICATION_REQUIRED, 만료는 403과 PASSWORD_VERIFICATION_EXPIRED를 반환한다. 기본 프로세스 캐시 기준 사용자당 분당 5회로 제한하며 초과 시 429를 반환한다.
+
+API-019 GET은 로그인 사용자 요약을 조회하므로 Access Token으로 사용할 수 있다. 마이페이지 화면 진입 시 비밀번호 재확인 절차는 프론트에서 진행하고, 백엔드는 정보 변경·탈퇴 시 재확인 권한을 검증한다.
+
+#### API-035. 회원 탈퇴
+
+인증과 비밀번호 재확인 후 `DELETE /api/v1/finsiren/accounts/me/`에 다음 본문을 보낸다.
+
+```json
+{"confirm": true}
+```
+
+성공하면 204 No Content를 반환한다. 계정과 연결된 대화·메시지·분석, 작성한 게시글·댓글·공감을 삭제한다. 삭제한 게시글의 하위 댓글도 삭제한다. 기존 토큰과 Refresh 재발급 요청은 401로 차단된다.
+
+화면별 흐름, 입력 검증과 Axios DELETE 예시는 [마이페이지 API 연동 가이드](마이페이지_API_연동가이드.md)에 정의한다.
 
 ---
 

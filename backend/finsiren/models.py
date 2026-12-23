@@ -21,6 +21,7 @@ class User(AbstractUser):
     nickname = models.CharField(max_length=30, null=True, blank=True)
     age_group = models.CharField(max_length=10, choices=AgeGroup.choices, null=True, blank=True)
     easy_mode = models.BooleanField(default=False)
+    token_version = models.PositiveIntegerField(default=0)
 
     class Meta:
         db_table = "users"
