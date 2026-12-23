@@ -1,0 +1,1844 @@
+[
+  {
+    "model": "finsiren.user",
+    "pk": 9001,
+    "fields": {
+      "username": "sample_user01",
+      "password": "!",
+      "nickname": "바다산책",
+      "age_group": "60대",
+      "easy_mode": true,
+      "is_active": true,
+      "is_staff": false,
+      "is_superuser": false,
+      "date_joined": "2026-12-07T09:00:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.user",
+    "pk": 9002,
+    "fields": {
+      "username": "sample_user02",
+      "password": "!",
+      "nickname": "초록우산",
+      "age_group": "50대",
+      "easy_mode": false,
+      "is_active": true,
+      "is_staff": false,
+      "is_superuser": false,
+      "date_joined": "2026-12-07T09:00:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.user",
+    "pk": 9003,
+    "fields": {
+      "username": "sample_user03",
+      "password": "!",
+      "nickname": "민들레",
+      "age_group": "70대",
+      "easy_mode": true,
+      "is_active": true,
+      "is_staff": false,
+      "is_superuser": false,
+      "date_joined": "2026-12-07T09:00:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.user",
+    "pk": 9004,
+    "fields": {
+      "username": "sample_user04",
+      "password": "!",
+      "nickname": "커피한잔",
+      "age_group": "30대",
+      "easy_mode": false,
+      "is_active": true,
+      "is_staff": false,
+      "is_superuser": false,
+      "date_joined": "2026-12-07T09:00:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.user",
+    "pk": 9005,
+    "fields": {
+      "username": "sample_user05",
+      "password": "!",
+      "nickname": "새벽별",
+      "age_group": "20대",
+      "easy_mode": false,
+      "is_active": true,
+      "is_staff": false,
+      "is_superuser": false,
+      "date_joined": "2026-12-07T09:00:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.user",
+    "pk": 9006,
+    "fields": {
+      "username": "sample_user06",
+      "password": "!",
+      "nickname": "감나무집",
+      "age_group": "60대",
+      "easy_mode": true,
+      "is_active": true,
+      "is_staff": false,
+      "is_superuser": false,
+      "date_joined": "2026-12-07T09:00:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.user",
+    "pk": 9007,
+    "fields": {
+      "username": "sample_user07",
+      "password": "!",
+      "nickname": "파란자전거",
+      "age_group": "40대",
+      "easy_mode": false,
+      "is_active": true,
+      "is_staff": false,
+      "is_superuser": false,
+      "date_joined": "2026-12-07T09:00:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.user",
+    "pk": 9008,
+    "fields": {
+      "username": "sample_user08",
+      "password": "!",
+      "nickname": "도토리묵",
+      "age_group": "50대",
+      "easy_mode": false,
+      "is_active": true,
+      "is_staff": false,
+      "is_superuser": false,
+      "date_joined": "2026-12-07T09:00:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.user",
+    "pk": 9009,
+    "fields": {
+      "username": "sample_user09",
+      "password": "!",
+      "nickname": "구름빵",
+      "age_group": "20대",
+      "easy_mode": false,
+      "is_active": true,
+      "is_staff": false,
+      "is_superuser": false,
+      "date_joined": "2026-12-07T09:00:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.user",
+    "pk": 9010,
+    "fields": {
+      "username": "sample_user10",
+      "password": "!",
+      "nickname": "하늘정원",
+      "age_group": "40대",
+      "easy_mode": false,
+      "is_active": true,
+      "is_staff": false,
+      "is_superuser": false,
+      "date_joined": "2026-12-07T09:00:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9001,
+    "fields": {
+      "user": 9003,
+      "scam_type": null,
+      "category": "HELP",
+      "title": "택배 주소 수정 문자의 링크를 눌렀어요",
+      "content": "주소가 잘못돼 배송이 보류됐다는 문자를 받고 링크를 눌렀습니다.\n이름을 적는 칸이 나와서 이상하다 싶어 바로 닫았어요. 앱을 설치하거나 정보를 입력하지는 않았는데, 지금 무엇을 확인해야 할까요?",
+      "view_count": 64,
+      "is_edited": false,
+      "created_at": "2026-12-08T10:20:00+09:00",
+      "updated_at": "2026-12-08T10:20:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9002,
+    "fields": {
+      "user": 9004,
+      "scam_type": null,
+      "category": "ALERT",
+      "title": "엄마 폰으로 온 '액정 깨졌어' 문자, 저 아니었어요",
+      "content": "어머니가 제 이름으로 온 문자를 받으셨어요. 휴대폰이 고장 나 임시 번호를 쓴다며 급한 부탁이 있다고 했대요.\n다행히 원래 제 번호로 전화를 주셔서 피해는 없었습니다. 부모님께 '번호가 바뀌었다고 하면 원래 번호로 먼저 전화하기'를 꼭 알려드리세요.",
+      "view_count": 132,
+      "is_edited": false,
+      "created_at": "2026-12-08T20:05:00+09:00",
+      "updated_at": "2026-12-08T20:05:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9003,
+    "fields": {
+      "user": 9006,
+      "scam_type": null,
+      "category": "HELP",
+      "title": "신청하지 않은 카드가 개통됐다는 문자를 받았어요",
+      "content": "카드를 만든 적이 없는데 개통됐다는 문자가 왔습니다. 본인이 아니면 문자에 있는 고객센터로 전화하라고 하네요.\n전화해서 확인해도 되는 건가요?",
+      "view_count": 88,
+      "is_edited": false,
+      "created_at": "2026-12-09T09:40:00+09:00",
+      "updated_at": "2026-12-09T09:40:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9004,
+    "fields": {
+      "user": 9005,
+      "scam_type": null,
+      "category": "ALERT",
+      "title": "하루 1시간 재택 부업 문자 조심하세요",
+      "content": "당일 지급이라는 말에 상담까지 해 봤는데, 일을 시작하려면 먼저 돈을 넣어야 한다고 했어요.\n일을 시켜 준다면서 돈을 먼저 보내라고 하면 바로 그만두세요.",
+      "view_count": 97,
+      "is_edited": false,
+      "created_at": "2026-12-09T18:30:00+09:00",
+      "updated_at": "2026-12-09T18:30:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9005,
+    "fields": {
+      "user": 9001,
+      "scam_type": null,
+      "category": "HELP",
+      "title": "모바일 청첩장인데 보낸 사람을 모르겠어요",
+      "content": "모바일 청첩장이라며 링크가 왔는데 이름도 적혀 있지 않습니다. 전에 알던 분일 수도 있어서 그냥 지우기가 망설여져요.\n어떻게 확인하는 게 좋을까요?",
+      "view_count": 71,
+      "is_edited": false,
+      "created_at": "2026-12-10T11:15:00+09:00",
+      "updated_at": "2026-12-10T11:15:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9006,
+    "fields": {
+      "user": 9008,
+      "scam_type": null,
+      "category": "ALERT",
+      "title": "부고 문자, 링크를 누르기 전에 전화부터 하세요",
+      "content": "아는 사람 번호로 부고 문자가 와서 놀랐는데, 전화해 보니 본인은 보낸 적이 없다고 합니다. 휴대폰에 있던 연락처로 문자가 퍼진 것 같대요.\n아는 번호로 온 문자라도 링크를 열기 전에 전화로 확인하세요.",
+      "view_count": 156,
+      "is_edited": true,
+      "created_at": "2026-12-11T08:50:00+09:00",
+      "updated_at": "2026-12-11T09:15:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9007,
+    "fields": {
+      "user": 9002,
+      "scam_type": null,
+      "category": "HELP",
+      "title": "대출 상담을 받다가 신분증 사진을 보냈습니다",
+      "content": "정부지원 저금리 대출이라는 문자를 보고 메신저로 상담하다가 신분증 사진을 보냈습니다. 이제는 수수료를 먼저 내라고 하네요.\n돈은 아직 보내지 않았는데 무엇부터 해야 하나요?",
+      "view_count": 143,
+      "is_edited": false,
+      "created_at": "2026-12-12T14:10:00+09:00",
+      "updated_at": "2026-12-12T14:10:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9008,
+    "fields": {
+      "user": 9007,
+      "scam_type": null,
+      "category": "ALERT",
+      "title": "과태료 고지서 문자, 공식 사이트에서 직접 확인하세요",
+      "content": "쓰레기 무단투기 과태료 고지서라며 링크가 왔습니다. 사이트가 진짜처럼 보였는데 주소가 기관 홈페이지와 달랐어요.\n링크 대신 기관 홈페이지에 직접 들어가서 확인하세요.",
+      "view_count": 84,
+      "is_edited": false,
+      "created_at": "2026-12-13T16:25:00+09:00",
+      "updated_at": "2026-12-13T16:25:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9009,
+    "fields": {
+      "user": 9009,
+      "scam_type": null,
+      "category": "HELP",
+      "title": "텔레그램 계정이 삭제된다는 메시지, 진짜인가요?",
+      "content": "계정이 신고돼서 24시간 뒤에 삭제된다는 메시지가 왔어요. 취소하려면 링크에서 로그인하라고 합니다.\n중요한 대화가 많아서 걱정인데 어떻게 해야 하나요?",
+      "view_count": 59,
+      "is_edited": false,
+      "created_at": "2026-12-14T21:00:00+09:00",
+      "updated_at": "2026-12-14T21:00:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9010,
+    "fields": {
+      "user": 9010,
+      "scam_type": null,
+      "category": "ALERT",
+      "title": "공모주 특별 배정이라며 입금하라는 문자",
+      "content": "공모주를 특별히 배정해 준다며 증거금을 먼저 입금하라는 문자를 받았습니다. 증권사에 직접 물어보니 그런 안내를 보낸 적이 없다고 해요.\n마감이 하루 남았다는 말에 서두르지 마세요.",
+      "view_count": 77,
+      "is_edited": false,
+      "created_at": "2026-12-15T12:40:00+09:00",
+      "updated_at": "2026-12-15T12:40:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9011,
+    "fields": {
+      "user": 9001,
+      "scam_type": null,
+      "category": "HELP",
+      "title": "문자에 있는 번호로 이미 전화를 했어요",
+      "content": "카드 배송 문자를 보고 전화했더니 상담원이 생년월일과 계좌번호를 물어봤습니다. 대답하다가 이상해서 끊었어요.\n돈이 빠져나간 건 없는데 그래도 신고해야 할까요?",
+      "view_count": 118,
+      "is_edited": false,
+      "created_at": "2026-12-16T10:05:00+09:00",
+      "updated_at": "2026-12-16T10:05:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9012,
+    "fields": {
+      "user": 9004,
+      "scam_type": null,
+      "category": "ALERT",
+      "title": "부모님과 함께 해 두면 좋은 세 가지",
+      "content": "주말에 부모님 댁에 가서 이렇게 해 뒀어요.\n\n첫째, 거래 은행의 공식 대표번호를 연락처에 저장하기\n둘째, '안심차단 서비스' 알아보고 가입하기\n셋째, 돈이나 앱 설치 이야기가 나오면 가족에게 먼저 전화하기\n\n어렵지 않으니 한번 해 보세요.",
+      "view_count": 174,
+      "is_edited": true,
+      "created_at": "2026-12-16T21:30:00+09:00",
+      "updated_at": "2026-12-16T21:55:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9013,
+    "fields": {
+      "user": 9006,
+      "scam_type": null,
+      "category": "HELP",
+      "title": "모르는 소액결제가 빠져나갔어요",
+      "content": "며칠 전 문자 링크를 눌렀는데, 이번 달 통신 요금에 모르는 소액결제가 있습니다.\n통신사에 말하면 돌려받을 수 있을까요?",
+      "view_count": 109,
+      "is_edited": false,
+      "created_at": "2026-12-17T13:20:00+09:00",
+      "updated_at": "2026-12-17T13:20:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9014,
+    "fields": {
+      "user": 9003,
+      "scam_type": null,
+      "category": "ALERT",
+      "title": "아들이라며 앱을 깔아 달라고 했어요",
+      "content": "아들이라면서 휴대폰을 고쳐야 하니 앱을 하나 깔아 달라고 하더군요. 알고 보니 내 휴대폰을 멀리서 조종하는 앱이었습니다.\n설치하기 전에 며느리에게 물어봐서 다행이었어요. 저처럼 나이 드신 분들은 꼭 가족에게 먼저 물어보세요.",
+      "view_count": 128,
+      "is_edited": false,
+      "created_at": "2026-12-18T09:15:00+09:00",
+      "updated_at": "2026-12-18T09:15:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9015,
+    "fields": {
+      "user": 9008,
+      "scam_type": null,
+      "category": "HELP",
+      "title": "은행에서 온 진짜 문자는 어떻게 구분하나요?",
+      "content": "적금 만기 안내 문자가 왔는데 요즘 하도 무서워서 이것도 의심이 됩니다.\n진짜 은행 문자인지 쉽게 확인하는 방법이 있을까요?",
+      "view_count": 92,
+      "is_edited": false,
+      "created_at": "2026-12-18T17:45:00+09:00",
+      "updated_at": "2026-12-18T17:45:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9016,
+    "fields": {
+      "user": 9005,
+      "scam_type": null,
+      "category": "ALERT",
+      "title": "중고 거래 중 받은 결제 링크를 조심하세요",
+      "content": "중고 거래를 하는데 판매자가 안전결제라며 링크를 보냈습니다. 거래 앱의 결제 화면과 비슷했지만 주소가 달랐어요.\n앱 밖에서 보낸 결제 링크는 이용하지 마세요.",
+      "view_count": 81,
+      "is_edited": false,
+      "created_at": "2026-12-19T19:20:00+09:00",
+      "updated_at": "2026-12-19T19:20:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9017,
+    "fields": {
+      "user": 9007,
+      "scam_type": null,
+      "category": "HELP",
+      "title": "아버지가 돈을 보내셨는데 어디에 먼저 연락하나요?",
+      "content": "아버지가 급하게 필요하다는 제 문자를 믿고 돈을 보내셨습니다. 저는 그런 문자를 보낸 적이 없어요. 방금 알게 됐습니다.\n가장 먼저 해야 할 일이 뭔가요?",
+      "view_count": 165,
+      "is_edited": false,
+      "created_at": "2026-12-20T15:05:00+09:00",
+      "updated_at": "2026-12-20T15:05:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9018,
+    "fields": {
+      "user": 9009,
+      "scam_type": null,
+      "category": "ALERT",
+      "title": "단체 채팅방에 올라온 이벤트 링크도 확인하세요",
+      "content": "친구들 채팅방에 무료 쿠폰 링크가 올라왔는데, 올린 친구도 다른 곳에서 받은 거라고 하더라고요. 눌러 보니 주민등록번호까지 입력하라고 했습니다.\n친구가 보낸 링크라도 개인정보를 요구하면 바로 닫으세요.",
+      "view_count": 53,
+      "is_edited": false,
+      "created_at": "2026-12-20T22:10:00+09:00",
+      "updated_at": "2026-12-20T22:10:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9019,
+    "fields": {
+      "user": 9002,
+      "scam_type": null,
+      "category": "ALERT",
+      "title": "지난번 대출 사기 상담 후기입니다",
+      "content": "전에 신분증 사진을 보냈다고 글을 올렸던 사람입니다. 답글대로 은행에 연락해서 계좌를 지급정지했고, 지금까지 피해는 없습니다.\n혼자 끙끙 앓지 말고 바로 물어보고 신고하세요. 도와주신 분들 고맙습니다.",
+      "view_count": 96,
+      "is_edited": false,
+      "created_at": "2026-12-21T10:30:00+09:00",
+      "updated_at": "2026-12-21T10:30:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.post",
+    "pk": 9020,
+    "fields": {
+      "user": 9010,
+      "scam_type": null,
+      "category": "HELP",
+      "title": "휴대폰에 모르는 앱이 설치돼 있어요",
+      "content": "문자 링크를 누른 뒤로 처음 보는 앱이 하나 생겼습니다. 지우면 끝나는 건지, 은행에도 연락해야 하는지 궁금합니다.",
+      "view_count": 47,
+      "is_edited": false,
+      "created_at": "2026-12-21T18:50:00+09:00",
+      "updated_at": "2026-12-21T18:50:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9001,
+    "fields": {
+      "post": 9001,
+      "user": 9004,
+      "content": "입력도 설치도 안 하셨다니 다행이에요. 혹시 모르게 설치된 앱이 없는지 앱 목록부터 확인해 보세요.",
+      "is_edited": false,
+      "created_at": "2026-12-08T11:23:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9002,
+    "fields": {
+      "post": 9001,
+      "user": 9008,
+      "content": "118에 전화하면 상담받을 수 있어요. 24시간 무료예요.",
+      "is_edited": false,
+      "created_at": "2026-12-08T13:30:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9003,
+    "fields": {
+      "post": 9001,
+      "user": 9003,
+      "content": "앱 목록에는 이상한 게 없었어요. 118에도 물어보려고요. 감사합니다.",
+      "is_edited": false,
+      "created_at": "2026-12-08T15:37:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9004,
+    "fields": {
+      "post": 9002,
+      "user": 9001,
+      "content": "저도 비슷한 문자를 받았어요. 말투가 정말 자연스러워서 깜빡 속을 뻔했네요.",
+      "is_edited": false,
+      "created_at": "2026-12-08T21:08:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9005,
+    "fields": {
+      "post": 9002,
+      "user": 9006,
+      "content": "우리 집은 가족끼리만 아는 질문을 하나 정해 뒀어요.",
+      "is_edited": false,
+      "created_at": "2026-12-09T08:15:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9006,
+    "fields": {
+      "post": 9002,
+      "user": 9010,
+      "content": "좋은 방법이네요. 저희도 정해야겠어요.",
+      "is_edited": false,
+      "created_at": "2026-12-09T10:22:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9007,
+    "fields": {
+      "post": 9003,
+      "user": 9007,
+      "content": "문자에 있는 번호로는 전화하지 마세요. 카드사 공식 홈페이지에서 번호를 직접 찾아서 확인하는 게 안전해요.",
+      "is_edited": false,
+      "created_at": "2026-12-09T10:43:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9008,
+    "fields": {
+      "post": 9003,
+      "user": 9002,
+      "content": "전화를 받은 가짜 상담원이 개인정보를 물어보는 수법이래요.",
+      "is_edited": false,
+      "created_at": "2026-12-09T11:50:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9009,
+    "fields": {
+      "post": 9003,
+      "user": 9006,
+      "content": "공식 고객센터에 물어보니 개통된 카드가 없다고 합니다. 전화 안 하길 잘했네요.",
+      "is_edited": false,
+      "created_at": "2026-12-09T13:57:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9010,
+    "fields": {
+      "post": 9004,
+      "user": 9009,
+      "content": "저도 구직 중에 비슷한 연락을 받았어요. 회사 이름을 물으니 답이 없더라고요.",
+      "is_edited": false,
+      "created_at": "2026-12-09T20:33:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9011,
+    "fields": {
+      "post": 9004,
+      "user": 9004,
+      "content": "신분증 사진을 먼저 보내 달라는 곳도 조심해야 해요.",
+      "is_edited": false,
+      "created_at": "2026-12-10T09:40:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9012,
+    "fields": {
+      "post": 9005,
+      "user": 9010,
+      "content": "이름이 없는 청첩장은 의심하는 게 좋아요. 링크는 누르지 말고 지인들에게 먼저 물어보세요.",
+      "is_edited": false,
+      "created_at": "2026-12-10T12:18:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9013,
+    "fields": {
+      "post": 9005,
+      "user": 9005,
+      "content": "카카오톡 '보호나라' 채널에 문자를 넣으면 의심 문자인지 확인할 수 있어요.",
+      "is_edited": false,
+      "created_at": "2026-12-10T14:25:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9014,
+    "fields": {
+      "post": 9005,
+      "user": 9001,
+      "content": "주변에 물어보니 결혼하는 사람이 없네요. 지웠습니다. 고맙습니다.",
+      "is_edited": false,
+      "created_at": "2026-12-10T17:32:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9015,
+    "fields": {
+      "post": 9006,
+      "user": 9003,
+      "content": "아는 번호로 오면 정말 의심하기 어렵겠어요.",
+      "is_edited": false,
+      "created_at": "2026-12-11T09:53:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9016,
+    "fields": {
+      "post": 9006,
+      "user": 9007,
+      "content": "그분도 피해자시네요. 주변 분들께 알리라고 전해 주세요.",
+      "is_edited": false,
+      "created_at": "2026-12-11T11:00:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9017,
+    "fields": {
+      "post": 9006,
+      "user": 9008,
+      "content": "네, 지금 지인들에게 연락을 돌리고 있다고 해요.",
+      "is_edited": false,
+      "created_at": "2026-12-11T12:07:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9018,
+    "fields": {
+      "post": 9006,
+      "user": 9002,
+      "content": "부모님께도 이 글을 보여 드렸어요.",
+      "is_edited": false,
+      "created_at": "2026-12-11T18:14:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9019,
+    "fields": {
+      "post": 9007,
+      "user": 9007,
+      "content": "돈은 절대 보내지 마세요. 거래하는 금융회사 고객센터에 연락해서 내 명의 계좌를 한꺼번에 지급정지해 달라고 하세요.",
+      "is_edited": false,
+      "created_at": "2026-12-12T15:13:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9020,
+    "fields": {
+      "post": 9007,
+      "user": 9004,
+      "content": "금융결제원 '어카운트인포'에서도 내 계좌 지급정지를 신청할 수 있어요.",
+      "is_edited": false,
+      "created_at": "2026-12-12T15:20:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9021,
+    "fields": {
+      "post": 9007,
+      "user": 9010,
+      "content": "금융감독원 1332에도 상담해 보세요.",
+      "is_edited": false,
+      "created_at": "2026-12-12T17:27:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9022,
+    "fields": {
+      "post": 9007,
+      "user": 9002,
+      "content": "은행에 전화해서 조치했습니다. 빨리 답해 주셔서 정말 감사합니다.",
+      "is_edited": false,
+      "created_at": "2026-12-12T22:34:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9023,
+    "fields": {
+      "post": 9008,
+      "user": 9006,
+      "content": "과태료라고 하면 겁부터 나서 누르게 되더라고요.",
+      "is_edited": false,
+      "created_at": "2026-12-13T18:28:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9024,
+    "fields": {
+      "post": 9008,
+      "user": 9009,
+      "content": "앱을 설치하라고 하면 바로 닫아야겠어요.",
+      "is_edited": false,
+      "created_at": "2026-12-13T20:35:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9025,
+    "fields": {
+      "post": 9009,
+      "user": 9005,
+      "content": "가짜 로그인 화면으로 계정을 빼앗는 수법이에요. 로그인 정보나 인증번호를 입력하지 마세요.",
+      "is_edited": false,
+      "created_at": "2026-12-14T22:03:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9026,
+    "fields": {
+      "post": 9009,
+      "user": 9004,
+      "content": "시간을 정해 놓고 재촉하면 일단 의심하는 게 좋아요.",
+      "is_edited": false,
+      "created_at": "2026-12-15T08:10:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9027,
+    "fields": {
+      "post": 9009,
+      "user": 9009,
+      "content": "앱에서 직접 보니 아무 문제가 없었어요. 감사합니다!",
+      "is_edited": false,
+      "created_at": "2026-12-15T09:17:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9028,
+    "fields": {
+      "post": 9010,
+      "user": 9002,
+      "content": "증권사 앱에서 청약 일정을 직접 확인하는 습관이 필요하겠네요.",
+      "is_edited": false,
+      "created_at": "2026-12-15T14:43:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9029,
+    "fields": {
+      "post": 9010,
+      "user": 9008,
+      "content": "특별 배정이라는 말에 혹할 뻔했어요.",
+      "is_edited": false,
+      "created_at": "2026-12-15T17:50:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9030,
+    "fields": {
+      "post": 9011,
+      "user": 9004,
+      "content": "개인정보를 알려 주셨으니 은행 고객센터에 먼저 연락해서 지급정지를 상담하세요.",
+      "is_edited": false,
+      "created_at": "2026-12-16T11:08:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9031,
+    "fields": {
+      "post": 9011,
+      "user": 9008,
+      "content": "전화했던 번호는 금융감독원 '사기전화 지킴이'에 신고할 수 있어요.",
+      "is_edited": false,
+      "created_at": "2026-12-16T12:15:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9032,
+    "fields": {
+      "post": 9011,
+      "user": 9001,
+      "content": "은행에 연락했고 번호도 신고했습니다. 혼자였으면 그냥 넘어갈 뻔했어요.",
+      "is_edited": false,
+      "created_at": "2026-12-16T17:22:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9033,
+    "fields": {
+      "post": 9012,
+      "user": 9003,
+      "content": "자식들이 해 주면 참 든든하지요.",
+      "is_edited": false,
+      "created_at": "2026-12-17T07:33:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9034,
+    "fields": {
+      "post": 9012,
+      "user": 9006,
+      "content": "대표번호 저장은 저도 바로 했습니다.",
+      "is_edited": false,
+      "created_at": "2026-12-17T09:40:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9035,
+    "fields": {
+      "post": 9012,
+      "user": 9009,
+      "content": "이번 주말에 저도 해 드려야겠어요.",
+      "is_edited": false,
+      "created_at": "2026-12-17T11:47:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9036,
+    "fields": {
+      "post": 9012,
+      "user": 9004,
+      "content": "도움이 됐다니 기뻐요.",
+      "is_edited": false,
+      "created_at": "2026-12-17T13:54:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9037,
+    "fields": {
+      "post": 9013,
+      "user": 9010,
+      "content": "경찰에서 '사건사고 사실 확인서'를 받아서 통신사에 내고 보상을 요청하는 절차가 있어요.",
+      "is_edited": false,
+      "created_at": "2026-12-17T14:23:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9038,
+    "fields": {
+      "post": 9013,
+      "user": 9002,
+      "content": "통신사에 소액결제 차단도 같이 신청하세요.",
+      "is_edited": false,
+      "created_at": "2026-12-17T15:30:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9039,
+    "fields": {
+      "post": 9013,
+      "user": 9006,
+      "content": "경찰서에 다녀왔습니다. 결과가 나오면 여기에도 남길게요.",
+      "is_edited": false,
+      "created_at": "2026-12-18T15:37:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9040,
+    "fields": {
+      "post": 9014,
+      "user": 9001,
+      "content": "잘하셨어요. 저도 조심하겠습니다.",
+      "is_edited": false,
+      "created_at": "2026-12-18T11:18:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9041,
+    "fields": {
+      "post": 9014,
+      "user": 9007,
+      "content": "경험을 나눠 주셔서 감사합니다. 부모님께 전해 드릴게요.",
+      "is_edited": false,
+      "created_at": "2026-12-18T14:25:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9042,
+    "fields": {
+      "post": 9015,
+      "user": 9004,
+      "content": "문자 말고 은행 공식 앱에 직접 들어가서 만기일을 확인해 보세요. 그게 제일 확실해요.",
+      "is_edited": false,
+      "created_at": "2026-12-18T18:48:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9043,
+    "fields": {
+      "post": 9015,
+      "user": 9005,
+      "content": "핀이에게 문자를 넣어 보는 것도 방법이에요. 그래도 마지막에는 은행에 확인하시고요.",
+      "is_edited": false,
+      "created_at": "2026-12-18T19:55:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9044,
+    "fields": {
+      "post": 9015,
+      "user": 9008,
+      "content": "앱에서 보니 만기가 맞네요. 다음부터 이렇게 확인하겠습니다.",
+      "is_edited": false,
+      "created_at": "2026-12-18T22:02:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9045,
+    "fields": {
+      "post": 9016,
+      "user": 9009,
+      "content": "앱 안에서만 결제하는 게 안전하겠네요.",
+      "is_edited": false,
+      "created_at": "2026-12-19T20:23:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9046,
+    "fields": {
+      "post": 9016,
+      "user": 9007,
+      "content": "화면까지 비슷하면 정말 속기 쉽겠어요.",
+      "is_edited": false,
+      "created_at": "2026-12-20T08:30:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9047,
+    "fields": {
+      "post": 9017,
+      "user": 9004,
+      "content": "바로 112에 신고하고, 돈을 보낸 은행 콜센터에도 전화해서 지급정지를 신청하세요. 빠를수록 좋아요.",
+      "is_edited": false,
+      "created_at": "2026-12-20T16:08:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9048,
+    "fields": {
+      "post": 9017,
+      "user": 9002,
+      "content": "금융감독원 1332에서도 피해구제 상담을 받을 수 있어요.",
+      "is_edited": false,
+      "created_at": "2026-12-20T16:15:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9049,
+    "fields": {
+      "post": 9017,
+      "user": 9007,
+      "content": "신고하고 지급정지까지 신청했습니다. 아버지가 많이 놀라셨는데 함께 있어 드리려고요.",
+      "is_edited": false,
+      "created_at": "2026-12-20T18:22:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9050,
+    "fields": {
+      "post": 9017,
+      "user": 9010,
+      "content": "아버님 잘못이 아니라고 꼭 말씀드려 주세요.",
+      "is_edited": false,
+      "created_at": "2026-12-20T19:29:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9051,
+    "fields": {
+      "post": 9018,
+      "user": 9005,
+      "content": "좋은 마음으로 공유했다가 피해가 커질 수 있겠네요.",
+      "is_edited": false,
+      "created_at": "2026-12-21T08:13:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9052,
+    "fields": {
+      "post": 9019,
+      "user": 9007,
+      "content": "피해가 없으셔서 정말 다행이에요!",
+      "is_edited": false,
+      "created_at": "2026-12-21T11:33:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9053,
+    "fields": {
+      "post": 9019,
+      "user": 9010,
+      "content": "후기까지 남겨 주셔서 감사합니다. 다른 분들께도 도움이 될 거예요.",
+      "is_edited": false,
+      "created_at": "2026-12-21T12:40:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9054,
+    "fields": {
+      "post": 9020,
+      "user": 9008,
+      "content": "지우는 것만으로 안심하지 말고 은행 고객센터에 연락해서 지급정지를 상담하세요.",
+      "is_edited": false,
+      "created_at": "2026-12-21T19:53:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9055,
+    "fields": {
+      "post": 9020,
+      "user": 9004,
+      "content": "118에 전화하면 악성 앱을 확인하고 지우는 방법도 상담받을 수 있어요.",
+      "is_edited": true,
+      "created_at": "2026-12-21T21:00:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.comment",
+    "pk": 9056,
+    "fields": {
+      "post": 9020,
+      "user": 9010,
+      "content": "은행에 먼저 전화하고 118에도 연락해 보겠습니다. 감사합니다.",
+      "is_edited": false,
+      "created_at": "2026-12-21T22:07:00+09:00"
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9001,
+    "fields": {
+      "post": 9001,
+      "user": 9001
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9002,
+    "fields": {
+      "post": 9001,
+      "user": 9002
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9003,
+    "fields": {
+      "post": 9001,
+      "user": 9004
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9004,
+    "fields": {
+      "post": 9001,
+      "user": 9007
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9005,
+    "fields": {
+      "post": 9002,
+      "user": 9001
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9006,
+    "fields": {
+      "post": 9002,
+      "user": 9002
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9007,
+    "fields": {
+      "post": 9002,
+      "user": 9003
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9008,
+    "fields": {
+      "post": 9002,
+      "user": 9005
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9009,
+    "fields": {
+      "post": 9002,
+      "user": 9006
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9010,
+    "fields": {
+      "post": 9002,
+      "user": 9007
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9011,
+    "fields": {
+      "post": 9002,
+      "user": 9008
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9012,
+    "fields": {
+      "post": 9002,
+      "user": 9010
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9013,
+    "fields": {
+      "post": 9003,
+      "user": 9002
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9014,
+    "fields": {
+      "post": 9003,
+      "user": 9003
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9015,
+    "fields": {
+      "post": 9003,
+      "user": 9004
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9016,
+    "fields": {
+      "post": 9003,
+      "user": 9008
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9017,
+    "fields": {
+      "post": 9003,
+      "user": 9009
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9018,
+    "fields": {
+      "post": 9004,
+      "user": 9004
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9019,
+    "fields": {
+      "post": 9004,
+      "user": 9007
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9020,
+    "fields": {
+      "post": 9004,
+      "user": 9008
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9021,
+    "fields": {
+      "post": 9004,
+      "user": 9009
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9022,
+    "fields": {
+      "post": 9005,
+      "user": 9003
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9023,
+    "fields": {
+      "post": 9005,
+      "user": 9006
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9024,
+    "fields": {
+      "post": 9005,
+      "user": 9010
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9025,
+    "fields": {
+      "post": 9006,
+      "user": 9001
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9026,
+    "fields": {
+      "post": 9006,
+      "user": 9002
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9027,
+    "fields": {
+      "post": 9006,
+      "user": 9003
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9028,
+    "fields": {
+      "post": 9006,
+      "user": 9004
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9029,
+    "fields": {
+      "post": 9006,
+      "user": 9005
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9030,
+    "fields": {
+      "post": 9006,
+      "user": 9006
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9031,
+    "fields": {
+      "post": 9006,
+      "user": 9007
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9032,
+    "fields": {
+      "post": 9006,
+      "user": 9009
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9033,
+    "fields": {
+      "post": 9006,
+      "user": 9010
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9034,
+    "fields": {
+      "post": 9007,
+      "user": 9004
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9035,
+    "fields": {
+      "post": 9007,
+      "user": 9006
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9036,
+    "fields": {
+      "post": 9007,
+      "user": 9007
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9037,
+    "fields": {
+      "post": 9007,
+      "user": 9008
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9038,
+    "fields": {
+      "post": 9007,
+      "user": 9010
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9039,
+    "fields": {
+      "post": 9008,
+      "user": 9001
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9040,
+    "fields": {
+      "post": 9008,
+      "user": 9003
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9041,
+    "fields": {
+      "post": 9008,
+      "user": 9005
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9042,
+    "fields": {
+      "post": 9008,
+      "user": 9008
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9043,
+    "fields": {
+      "post": 9009,
+      "user": 9005
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9044,
+    "fields": {
+      "post": 9009,
+      "user": 9007
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9045,
+    "fields": {
+      "post": 9010,
+      "user": 9002
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9046,
+    "fields": {
+      "post": 9010,
+      "user": 9004
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9047,
+    "fields": {
+      "post": 9010,
+      "user": 9007
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9048,
+    "fields": {
+      "post": 9010,
+      "user": 9008
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9049,
+    "fields": {
+      "post": 9011,
+      "user": 9003
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9050,
+    "fields": {
+      "post": 9011,
+      "user": 9004
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9051,
+    "fields": {
+      "post": 9011,
+      "user": 9006
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9052,
+    "fields": {
+      "post": 9011,
+      "user": 9007
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9053,
+    "fields": {
+      "post": 9011,
+      "user": 9010
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9054,
+    "fields": {
+      "post": 9012,
+      "user": 9001
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9055,
+    "fields": {
+      "post": 9012,
+      "user": 9002
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9056,
+    "fields": {
+      "post": 9012,
+      "user": 9003
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9057,
+    "fields": {
+      "post": 9012,
+      "user": 9005
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9058,
+    "fields": {
+      "post": 9012,
+      "user": 9006
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9059,
+    "fields": {
+      "post": 9012,
+      "user": 9007
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9060,
+    "fields": {
+      "post": 9012,
+      "user": 9008
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9061,
+    "fields": {
+      "post": 9012,
+      "user": 9009
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9062,
+    "fields": {
+      "post": 9012,
+      "user": 9010
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9063,
+    "fields": {
+      "post": 9013,
+      "user": 9002
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9064,
+    "fields": {
+      "post": 9013,
+      "user": 9004
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9065,
+    "fields": {
+      "post": 9013,
+      "user": 9008
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9066,
+    "fields": {
+      "post": 9013,
+      "user": 9010
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9067,
+    "fields": {
+      "post": 9014,
+      "user": 9001
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9068,
+    "fields": {
+      "post": 9014,
+      "user": 9002
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9069,
+    "fields": {
+      "post": 9014,
+      "user": 9004
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9070,
+    "fields": {
+      "post": 9014,
+      "user": 9005
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9071,
+    "fields": {
+      "post": 9014,
+      "user": 9006
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9072,
+    "fields": {
+      "post": 9014,
+      "user": 9008
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9073,
+    "fields": {
+      "post": 9014,
+      "user": 9010
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9074,
+    "fields": {
+      "post": 9015,
+      "user": 9001
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9075,
+    "fields": {
+      "post": 9015,
+      "user": 9003
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9076,
+    "fields": {
+      "post": 9015,
+      "user": 9006
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9077,
+    "fields": {
+      "post": 9015,
+      "user": 9009
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9078,
+    "fields": {
+      "post": 9016,
+      "user": 9004
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9079,
+    "fields": {
+      "post": 9016,
+      "user": 9007
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9080,
+    "fields": {
+      "post": 9016,
+      "user": 9009
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9081,
+    "fields": {
+      "post": 9017,
+      "user": 9001
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9082,
+    "fields": {
+      "post": 9017,
+      "user": 9002
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9083,
+    "fields": {
+      "post": 9017,
+      "user": 9003
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9084,
+    "fields": {
+      "post": 9017,
+      "user": 9004
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9085,
+    "fields": {
+      "post": 9017,
+      "user": 9008
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9086,
+    "fields": {
+      "post": 9017,
+      "user": 9010
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9087,
+    "fields": {
+      "post": 9018,
+      "user": 9005
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9088,
+    "fields": {
+      "post": 9018,
+      "user": 9010
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9089,
+    "fields": {
+      "post": 9019,
+      "user": 9001
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9090,
+    "fields": {
+      "post": 9019,
+      "user": 9003
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9091,
+    "fields": {
+      "post": 9019,
+      "user": 9004
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9092,
+    "fields": {
+      "post": 9019,
+      "user": 9006
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9093,
+    "fields": {
+      "post": 9019,
+      "user": 9007
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9094,
+    "fields": {
+      "post": 9019,
+      "user": 9008
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9095,
+    "fields": {
+      "post": 9019,
+      "user": 9010
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9096,
+    "fields": {
+      "post": 9020,
+      "user": 9004
+    }
+  },
+  {
+    "model": "finsiren.postlike",
+    "pk": 9097,
+    "fields": {
+      "post": 9020,
+      "user": 9008
+    }
+  }
+]

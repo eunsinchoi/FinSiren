@@ -99,6 +99,20 @@ class ChatPipelineTests(TestCase):
         self.assertTrue(ready["rules_available"])
         self.assertEqual(ready["datasets"], {SYNTHETIC: 1, KOREAN: 1})
 
+    @patch("ai.llm.requests.post", side_effect=requests.Timeout)
+    def test_interrupted_smishing_attempt_counts_toward_smishing_score(self, post):
+        message = "긴급 안내입니다. 개인정보를 입력하세요."
+        path = Path(os.environ["SMISHING_SYNTHETIC_DIR"]) / "incidents" / "sample.json"
+        path.write_text(json.dumps({
+            "case_type": "benign_lookalike", "message_samples_used": [{"text": message}],
+        }), encoding="utf-8")
+        baseline = evaluate(message).score
+
+        result = chat_response({"message": message, "history": [], "request_type": "ANALYZE"})
+
+        self.assertEqual(result["analysis"]["risk_score"], baseline + 22)
+        self.assertEqual(result["analysis"]["prediction"], "suspected_smishing")
+
     @patch("ai.llm.requests.post")
     def test_voice_question_includes_previous_analysis_and_does_not_create_analysis(self, post):
         post.return_value.status_code = 200
