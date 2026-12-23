@@ -19,6 +19,13 @@ const routes = [
     meta: { requiresAuth: true },
   },
 
+  {
+    path: '/mypage',
+    name: 'mypage',
+    component: () => import('@/views/MyPageView.vue'),
+    meta: { requiresAuth: true },
+  },
+
   { path: '/scams', name: 'scam-list', component: () => import('@/views/ScamListView.vue') },
   {
     path: '/scams/:id',
