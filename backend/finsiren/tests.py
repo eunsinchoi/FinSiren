@@ -1,6 +1,10 @@
+import re
+from pathlib import Path
 from unittest.mock import patch
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.urls import resolve
 from rest_framework.test import APITestCase
 
 from finsiren.models import Analysis, Fraud, Message
@@ -12,6 +16,15 @@ User = get_user_model()
 
 class ContractTests(APITestCase):
     fixtures = ["demo"]
+
+    def test_routes_from_spec(self):
+        spec = Path(settings.BASE_DIR).parent / "docs" / "FinSiren_API_명세서.md"
+        rows = re.findall(r"\| ((?:AI|API)-\d+) \| [^|]+ \| (GET|POST|PUT|DELETE|PATCH) \| `([^`]+)`", spec.read_text())
+        self.assertGreaterEqual(len(rows), 21)
+        for code, method, url in rows:
+            with self.subTest(code=code):
+                view = resolve(re.sub(r"\{[^}]+\}", "1", url)).func.cls
+                self.assertIn(method, view().allowed_methods)
 
     def test_accounts(self):
         url = BASE + "accounts/"

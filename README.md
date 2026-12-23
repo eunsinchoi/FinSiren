@@ -99,7 +99,7 @@ flowchart LR
 │  ├─ stores/        인증, 대화 상태
 │  ├─ utils/         문장 나누기, 비밀번호 조건
 │  └─ views/         페이지
-└─ docs/             기획서, 간트차트, Git 규칙, 실행 화면(images/)
+└─ docs/             기획서, 간트차트, API 명세, Git 규칙, 실행 화면(images/)
 ```
 
 ## 4. 데이터베이스 모델링 (ERD)
@@ -331,7 +331,7 @@ flowchart TD
 
 ## 8. API와 RESTful 설계
 
-기본 경로는 `/api/v1/finsiren/`입니다.
+기본 경로는 `/api/v1/finsiren/`입니다. 요청과 응답 예시는 [API 명세서](docs/FinSiren_API_명세서.md)에 있습니다.
 
 | 구분 | Method | 경로 | 인증 |
 | --- | --- | --- | --- |
@@ -493,6 +493,7 @@ npm run dev
 
 - [프로젝트 기획서](docs/서울6반_11조_FinSiren.docx): 요구사항, 벤치마킹, ERD, 유스케이스, 화면 설계
 - [간트차트](docs/서울6반_11조_간트차트.xlsx)
+- [API 명세서](docs/FinSiren_API_명세서.md)
 - [실행 화면](docs/images)
 - [Git 협업 규칙](docs/commit_rule.md)
 - 발표 자료: edu.ssafy.com에 별도 제출
